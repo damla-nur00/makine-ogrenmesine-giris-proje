@@ -1,14 +1,19 @@
-# Personal PMData records and generated results stay local
-/p[0-9][0-9]/
-/outputs/
+# PMData: raw participant records at any depth under Damla
+**/p[0-9][0-9]/
+**/participant-overview*
+**/participant_overview*
+# Generated data, daily predictions, checkpoints, and frozen local models
+/outputs/*
+!/outputs/README_RESULTS.md
 *.joblib
 *.pkl
 *.pickle
-__pycache__/
-*.py[cod]
+# Local environments and caches
 .venv/
 venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 .env
 .env.*
-
-env/

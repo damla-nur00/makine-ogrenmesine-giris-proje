@@ -3,37 +3,28 @@
 from __future__ import annotations
 
 import argparse
-import itertools
 import json
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 
 
-def create_split(data: pd.DataFrame, *, exclude_test: tuple[str, ...] = ("p15",)) -> dict:
+TEST = {"p05", "p12"}
+DEV = {f"p{i:02d}" for i in range(1,17)} - TEST
+OUTPUT = Path(__file__).resolve().parent.parent / "outputs"
+
+
+def create_split(data: pd.DataFrame) -> dict:
+    if set(data["participant"]) != DEV:
+        raise ValueError("Expected exactly the 14 development participants; no test rows allowed")
     labeled = data.dropna(subset=["fatigue"])
-    summary = labeled.groupby("participant")["fatigue"].agg(
-        days="count", high=lambda s: int((s >= 4).sum())
-    )
-    if len(summary) != 16:
-        raise ValueError(f"Expected 16 participants, found {len(summary)}")
-    overall_high = float((labeled["fatigue"] >= 4).mean())
-    mean_days = float(summary["days"].mean())
-    candidates = []
-    for pair in itertools.combinations(sorted(summary.index), 2):
-        if any(p in exclude_test for p in pair):
-            continue
-        group = summary.loc[list(pair)]
-        if group["high"].sum() < 3 or (group["days"] < 30).any():
-            continue
-        score = abs(group["days"].mean() - mean_days) / mean_days
-        score += abs(group["high"].sum() / group["days"].sum() - overall_high)
-        candidates.append((float(score), pair))
-    if not candidates:
-        raise ValueError("No eligible test pair; inspect participant coverage and revise criteria explicitly")
-    _, test_pair = min(candidates)
-    development = sorted(set(summary.index) - set(test_pair))
+    if not labeled["fatigue"].between(1,5).all():
+        raise ValueError("Invalid fatigue score")
+    summary = labeled.groupby("participant")["fatigue"].agg(days="count")
+    if set(summary.index) != DEV:
+        raise ValueError("Every development participant must have valid labels")
+    test_pair = sorted(TEST)
+    development = sorted(DEV)
     # Deterministic, exactly two participants per fold; distribute large groups.
     ordered = sorted(development, key=lambda p: (-int(summary.at[p, "days"]), p))
     pairs = [[ordered[i], ordered[-i - 1]] for i in range(7)]
@@ -43,7 +34,8 @@ def create_split(data: pd.DataFrame, *, exclude_test: tuple[str, ...] = ("p15",)
     ]
     result = {
         "schema_version": 1,
-        "selection": "predeclared coverage/high-fatigue matching; test identities frozen before training",
+        "high_fatigue_threshold": 2,
+        "selection": "existing test identities retained; folds balanced by development label counts only",
         "test": list(test_pair),
         "development": development,
         "folds": folds,
@@ -54,7 +46,7 @@ def create_split(data: pd.DataFrame, *, exclude_test: tuple[str, ...] = ("p15",)
 
 def validate_split(split: dict) -> None:
     test, development = set(split["test"]), set(split["development"])
-    if len(test) != 2 or len(development) != 14 or test & development:
+    if test != TEST or development != DEV:
         raise ValueError("Split must have 2 distinct test and 14 distinct development participants")
     if len(split["folds"]) != 7:
         raise ValueError("Expected seven folds")
@@ -72,11 +64,14 @@ def validate_split(split: dict) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--features", type=Path, required=True)
-    parser.add_argument("--out", type=Path, default=Path("outputs/split.json"))
+    parser.add_argument("--features", type=Path, default=OUTPUT / "fatigue_daily.csv")
+    parser.add_argument("--out", type=Path, default=OUTPUT / "split.json")
     args = parser.parse_args()
     if args.out.exists():
-        raise FileExistsError(f"Split is sealed at {args.out}; will not overwrite it")
+        existing = json.loads(args.out.read_text(encoding="utf-8"))
+        validate_split(existing)
+        print(f"Existing sealed split validated; not overwritten: {args.out}")
+        return
     data = pd.read_csv(args.features)
     result = create_split(data)
     args.out.parent.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,10 @@
+# Python 3.12; versions recorded in final model manifest
+numpy==2.5.5
+pandas==3.1.1
+scikit-learn==1.9.1
+joblib==1.6.0
+scipy==1.18.1
+# Required by data preparation / Excel audits; exact installed versions not recorded
 ijson>=3.2
-joblib>=1.2
 openpyxl>=3.1
-pandas>=2.0
-scikit-learn>=1.3
-numpy>=1.24
+threadpoolctl>=3.1

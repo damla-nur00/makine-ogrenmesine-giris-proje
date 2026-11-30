@@ -14,6 +14,11 @@ import numpy as np
 import pandas as pd
 
 
+TEST_PARTICIPANTS = frozenset({"p05", "p12"})
+
+# Orijinal PMData puanı: 1 çok yorgun, 5 çok dinç.
+HIGH_FATIGUE_THRESHOLD = 2
+
 MINUTE_FILES = {
     "movement_steps": ("steps.json", 1.0, True),
     "movement_calories": ("calories.json", 1.0, True),
@@ -139,7 +144,7 @@ def _read_minute_file(
         records += 1
         day = _record_day(row.get("dateTime"))
         value = _number(row.get("value"))
-        if day is None or not math.isfinite(value):
+        if day is None or not math.isfinite(value) or value < 0:
             skipped += 1
             continue
         state = aggregate[day]
@@ -164,7 +169,7 @@ def _read_heart_rate(path: Path, audit: dict[str, Any]) -> dict[str, pd.Series]:
         value = row.get("value")
         bpm = _number(value.get("bpm")) if isinstance(value, dict) else np.nan
         confidence = _number(value.get("confidence")) if isinstance(value, dict) else np.nan
-        if day is None or not math.isfinite(bpm):
+        if day is None or not math.isfinite(bpm) or bpm <= 0 or confidence == 0:
             skipped += 1
             continue
         state = aggregate[day]
@@ -215,7 +220,9 @@ def _read_daily_json(path: Path, feature: str, audit: dict[str, Any]) -> pd.Seri
         records += 1
         day = _record_day(row.get("dateTime"))
         value = _number(row.get("value"))
-        if day is None or not math.isfinite(value):
+        if (day is None or not math.isfinite(value) or value < 0
+            or (feature == "cardio_resting_heart_rate" and value == 0)
+            or (feature.startswith("activity_") and value > 1440)):
             skipped += 1
             continue
         values[day].append(value)
@@ -237,7 +244,7 @@ def _read_heart_rate_zones(path: Path, audit: dict[str, Any]) -> dict[str, pd.Se
             continue
         for name, minutes in zones.items():
             number = _number(minutes)
-            if math.isfinite(number):
+            if math.isfinite(number) and 0 <= number <= 1440:
                 feature = f"cardio_zone_{name.lower()}"
                 values[feature][day] = number
             else:
@@ -246,19 +253,78 @@ def _read_heart_rate_zones(path: Path, audit: dict[str, Any]) -> dict[str, pd.Se
     return {name: _as_series(days) for name, days in values.items()}
 
 
+def _sleep_timestamp(value: Any) -> pd.Timestamp | None:
+    try:
+        t = pd.Timestamp(value)
+        return None if pd.isna(t) else t
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def _sleep_id(value: Any) -> str:
+    return "" if pd.isna(value) else str(value).strip().removesuffix(".0")
+
+
+def _sleep_utc(t: pd.Timestamp | None) -> pd.Timestamp | None:
+    return t.tz_convert("UTC").tz_localize(None) if t is not None and t.tzinfo is not None else None
+
+
+def _sleep_timing_inventory(sleep_path: Path, score_path: Path) -> tuple[set[str], dict[str, pd.Timestamp], dict[str, Any]]:
+    """Event-time proxies, NOT verified sync times. Quarantine contradictory logs in both streams."""
+    score_times: dict[str, list[pd.Timestamp]] = defaultdict(list)
+    if score_path.exists():
+        scores = pd.read_csv(score_path, dtype={"sleep_log_entry_id": str})
+        for _, row in scores.iterrows():
+            key = _sleep_id(row.get("sleep_log_entry_id"))
+            t = _sleep_timestamp(row.get("timestamp"))
+            if key and _sleep_utc(t) is not None:
+                score_times[key].append(t)
+    bad = {key for key, times in score_times.items() if len(set(times)) > 1}
+    proxies = {key: _sleep_utc(times[0]) for key, times in score_times.items() if key not in bad}
+    details = []
+    if sleep_path.exists():
+        for row in _iter_json_array(sleep_path):
+            key = _sleep_id(row.get("logId"))
+            if not key or key not in score_times:
+                continue
+            end = _sleep_timestamp(row.get("endTime"))
+            score = score_times[key][0]
+            end_utc = _sleep_utc(end)
+            score_utc = _sleep_utc(score)
+            if end is None:
+                bad.add(key); reason = "invalid_end"
+            elif end_utc is not None:
+                reason = "aware_end_score_conflict" if abs((end_utc-score_utc).total_seconds()) > 1 else None
+            else:
+                reason = "naive_wall_conflict" if abs((end-score.tz_localize(None)).total_seconds()) > 1 else None
+            if reason:
+                bad.add(key)
+                details.append({"log_id": key, "date_of_sleep": str(row.get("dateOfSleep")),
+                                "original_end": str(row.get("endTime")), "score_timestamp": str(score), "reason": reason})
+    return bad, {k: v for k, v in proxies.items() if k not in bad}, {
+        "quarantined_log_ids": sorted(bad), "conflicts": details,
+        "matching_tolerance_seconds": 1,
+        "proxy_policy": "Aware score timestamp; naive session end requires matching wall time and log ID for same-day use. Unmatched historical dates remain assumed past. Sync unknown."
+    }
+
+
 def _read_sleep_score(
-    path: Path, audit: dict[str, Any]
+    path: Path, audit: dict[str, Any], *, excluded_ids: set[str] | None = None
 ) -> tuple[
     dict[str, pd.Series],
     dict[pd.Timestamp, pd.Timestamp],
     dict[str, pd.Timestamp],
 ]:
-    frame = pd.read_csv(path)
+    frame = pd.read_csv(path, dtype={"sleep_log_entry_id": str})
     if not {"timestamp", *SLEEP_SCORE_COLUMNS}.issubset(frame.columns):
         raise ValueError(f"{path} is missing required sleep score columns")
     record_count = len(frame)
+    if "sleep_log_entry_id" in frame:
+        frame = frame.loc[~frame["sleep_log_entry_id"].map(_sleep_id).isin(excluded_ids or set())].copy()
+    # Do not silently interpret timezone-free score timestamps as UTC.
+    frame = frame.loc[frame["timestamp"].map(lambda v: _sleep_utc(_sleep_timestamp(v)) is not None)].copy()
     frame["_timestamp"] = pd.to_datetime(
-        frame["timestamp"], errors="coerce", utc=True
+        frame["timestamp"], errors="coerce", utc=True, format="ISO8601"
     ).dt.tz_convert(None)
     frame["day"] = frame["_timestamp"].dt.normalize()
     id_timestamps = {
@@ -271,6 +337,12 @@ def _read_sleep_score(
     result: dict[str, pd.Series] = {}
     for column in SLEEP_SCORE_COLUMNS:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
+        valid = np.isfinite(frame[column]) & (frame[column] >= 0)
+        if column == "overall_score":
+            valid &= frame[column] <= 100
+        if column == "resting_heart_rate":
+            valid &= frame[column] > 0
+        frame.loc[~valid, column] = np.nan
         values = frame.set_index("day")[column].dropna()
         result[f"sleep_score_{column}"] = values.sort_index()
     timestamps = frame.set_index("day")["_timestamp"].to_dict()
@@ -282,7 +354,7 @@ def _read_sleep_score(
 
 
 def _read_sleep_sessions(
-    path: Path, audit: dict[str, Any]
+    path: Path, audit: dict[str, Any], *, excluded_ids: set[str] | None = None
 ) -> tuple[
     dict[str, pd.Series],
     dict[pd.Timestamp, pd.Timestamp],
@@ -293,6 +365,9 @@ def _read_sleep_sessions(
     skipped = 0
     for row in _iter_json_array(path):
         records += 1
+        if _sleep_id(row.get("logId")) in (excluded_ids or set()):
+            skipped += 1
+            continue
         day = _record_day(row.get("dateOfSleep"))
         if day is None:
             skipped += 1
@@ -305,29 +380,27 @@ def _read_sleep_sessions(
     for day, sessions in by_day.items():
         main_sessions = [session for session in sessions if session.get("mainSleep") is True]
         candidates = main_sessions or sessions
-        session = max(candidates, key=lambda item: _number(item.get("minutesAsleep")))
-        log_ids[pd.Timestamp(day)] = str(session.get("logId", ""))
+        session = max(candidates, key=lambda item: (
+            _number(item.get("minutesAsleep"))
+            if math.isfinite(_number(item.get("minutesAsleep"))) else -math.inf
+        ))
+        log_ids[pd.Timestamp(day)] = _sleep_id(session.get("logId"))
         raw_end_time = session.get("endTime")
-        has_timezone = (
-            isinstance(raw_end_time, str)
-            and (
-                raw_end_time.endswith("Z")
-                or (
-                    len(raw_end_time) > 19
-                    and raw_end_time[19] in {"+", "-"}
-                )
-            )
-        )
-        if has_timezone:
-            completion_time = pd.to_datetime(
-                raw_end_time, errors="coerce", utc=True
-            )
-            if pd.notna(completion_time):
-                timestamps[pd.Timestamp(day)] = completion_time.tz_convert(None)
+        # Saat dilimi olmayan bitiş zamanı tek başına sabah girdisi olamaz.
+        # Açık ofset (kesirli saniyeler dahil) veya eşleşen sleep score zamanı kullanılır.
+        if isinstance(raw_end_time, str):
+            try:
+                completion_time = pd.Timestamp(raw_end_time)
+                if pd.notna(completion_time) and completion_time.tzinfo is not None:
+                    timestamps[pd.Timestamp(day)] = completion_time.tz_convert("UTC").tz_localize(None)
+            except (ValueError, TypeError):
+                pass
         row: dict[str, float] = {}
         for column in SLEEP_SESSION_COLUMNS:
             value = _number(session.get(column))
-            if math.isfinite(value):
+            if math.isfinite(value) and value >= 0 and (
+                column != "efficiency" or 0 <= value <= 100
+            ):
                 row[f"sleep_{column}"] = value
         levels = session.get("levels")
         summary = levels.get("summary") if isinstance(levels, dict) else None
@@ -335,7 +408,7 @@ def _read_sleep_sessions(
             for stage in ("deep", "light", "rem", "wake"):
                 item = summary.get(stage)
                 minutes = _number(item.get("minutes")) if isinstance(item, dict) else np.nan
-                if math.isfinite(minutes):
+                if math.isfinite(minutes) and minutes >= 0:
                     row[f"sleep_stage_{stage}_minutes"] = minutes
         if row:
             daily[day] = row
@@ -345,7 +418,7 @@ def _read_sleep_sessions(
         "skipped": skipped,
         "days_with_sleep": len(daily),
     }
-    names = {name for row in daily.values() for name in row}
+    names = {f"sleep_{c}" for c in SLEEP_SESSION_COLUMNS} | {f"sleep_stage_{c}_minutes" for c in ("deep", "light", "rem", "wake")}
     return (
         {
             name: _as_series(
@@ -365,24 +438,30 @@ def _read_srpe(path: Path, audit: dict[str, Any]) -> dict[str, pd.Series]:
     if not required.issubset(frame.columns):
         raise ValueError(f"{path} must contain {sorted(required)}")
     frame["day"] = pd.to_datetime(
-        frame["end_date_time"], errors="coerce", utc=True
+        frame["end_date_time"], errors="coerce", utc=True, format="ISO8601"
     ).dt.tz_convert(None).dt.normalize()
     frame["perceived_exertion"] = pd.to_numeric(frame["perceived_exertion"], errors="coerce")
     frame["duration_min"] = pd.to_numeric(frame["duration_min"], errors="coerce")
-    frame = frame.dropna(subset=["day", "perceived_exertion", "duration_min"])
-    frame["srpe_load"] = frame["perceived_exertion"] * frame["duration_min"]
-    daily = frame.groupby("day").agg(
-        srpe_load=("srpe_load", "sum"),
-        srpe_duration_min=("duration_min", "sum"),
+    valid = (frame["day"].notna() & frame["perceived_exertion"].between(0, 10)
+             & np.isfinite(frame["duration_min"]) & (frame["duration_min"] > 0))
+    frame["srpe_load"] = (frame["perceived_exertion"] * frame["duration_min"]).where(valid)
+    frame["duration_min"] = frame["duration_min"].where(valid)
+    frame["perceived_exertion"] = frame["perceived_exertion"].where(valid)
+    dated = frame.dropna(subset=["day"])
+    daily = dated.groupby("day").agg(
+        srpe_load=("srpe_load", lambda x: x.sum(min_count=1)),
+        srpe_duration_min=("duration_min", lambda x: x.sum(min_count=1)),
         srpe_sessions=("srpe_load", "count"),
         srpe_rpe_mean=("perceived_exertion", "mean"),
+        srpe_reported_sessions=("srpe_load", "size"),
     )
-    if not daily.empty:
-        calendar = pd.date_range(daily.index.min(), daily.index.max(), freq="D")
-        daily = daily.reindex(calendar, fill_value=0)
+    # Kısmi kayıt bulunan günün gerçek toplamı bilinmiyor.
+    incomplete = daily["srpe_sessions"] != daily["srpe_reported_sessions"]
+    daily.loc[incomplete, ["srpe_load", "srpe_duration_min", "srpe_sessions", "srpe_rpe_mean"]] = np.nan
+    # Bildirim yapılmayan gün = bilinmiyor; otomatik sıfır doldurma yok.
     audit["files"][str(path)] = {
-        "records": int(record_count),
-        "skipped": int(record_count - len(frame)),
+        "records": int(record_count), "skipped": int((~valid).sum()),
+        "incomplete_days": int(incomplete.sum()),
     }
     return {name: daily[name].sort_index() for name in daily.columns}
 
@@ -409,6 +488,12 @@ def _read_exercise(path: Path, audit: dict[str, Any]) -> dict[str, pd.Series]:
     for row in _iter_json_array(path):
         records += 1
         day = _record_day(row.get("startTime"))
+        duration_ms = _number(row.get("duration"))
+        if day is not None and math.isfinite(duration_ms) and duration_ms >= 0:
+            try:
+                day = (pd.Timestamp(row["startTime"]) + pd.Timedelta(milliseconds=duration_ms)).date().isoformat()
+            except (ValueError, TypeError, OverflowError):
+                day = None
         if day is None:
             skipped += 1
             continue
@@ -468,7 +553,7 @@ def _read_wellness(
     if not required.issubset(frame.columns):
         raise ValueError(f"{path} is missing required columns: {sorted(required)}")
     frame["day"] = pd.to_datetime(
-        frame["effective_time_frame"], errors="coerce", utc=True
+        frame["effective_time_frame"], errors="coerce", utc=True, format="ISO8601"
     ).dt.tz_convert(None).dt.normalize()
     wellness_columns = [
         "fatigue",
@@ -481,7 +566,8 @@ def _read_wellness(
     ]
     for column in wellness_columns:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
-    valid_label_rows = frame["fatigue"].between(1, 5)
+    frame[wellness_columns] = frame[wellness_columns].replace([np.inf, -np.inf], np.nan)
+    valid_label_rows = frame["fatigue"].isin([1, 2, 3, 4, 5])
     invalid_labels = int((frame["fatigue"].notna() & ~valid_label_rows).sum())
     frame.loc[~valid_label_rows, "fatigue"] = np.nan
     invalid_wellness_values = 0
@@ -489,11 +575,18 @@ def _read_wellness(
         invalid = frame[column].notna() & ~frame[column].between(1, 5)
         invalid_wellness_values += int(invalid.sum())
         frame.loc[invalid, column] = np.nan
+    invalid = frame["readiness"].notna() & ~frame["readiness"].between(0, 10)
+    invalid_wellness_values += int(invalid.sum())
+    frame.loc[invalid, "readiness"] = np.nan
+    # Makale uyku süresini saat olarak tanımlar; fiziksel günlük üst sınır 24.
+    invalid = frame["sleep_duration_h"].notna() & ~frame["sleep_duration_h"].between(0, 24)
+    invalid_wellness_values += int(invalid.sum())
+    frame.loc[invalid, "sleep_duration_h"] = np.nan
     valid_target_reports = frame.loc[
         frame["fatigue"].notna() & frame["day"].notna()
     ].copy()
     valid_target_reports["report_time"] = pd.to_datetime(
-        valid_target_reports["effective_time_frame"], errors="coerce", utc=True
+        valid_target_reports["effective_time_frame"], errors="coerce", utc=True, format="ISO8601"
     ).dt.tz_convert(None)
     first_report_times = (
         valid_target_reports.groupby("day")["report_time"].min().dropna().to_dict()
@@ -516,19 +609,20 @@ def _read_wellness(
         "duplicate_report_days": int((frame.dropna(subset=["day"]).groupby("day").size() > 1).sum()),
         "valid_target_days": int(daily["fatigue"].notna().sum()),
         "label_counts": {
-            str(int(label)): int(count)
+            format(float(label), "g"): int(count)
             for label, count in daily["fatigue"].value_counts().sort_index().items()
         },
     }
     return daily, history, audit, first_report_times
 
 
-def _read_reporting(path: Path, audit: dict[str, Any]) -> dict[str, pd.Series]:
+def _read_reporting(path: Path, audit: dict[str, Any]) -> pd.DataFrame:
     frame = pd.read_csv(path)
-    required = {"date", "meals", "weight", "glasses_of_fluid", "alcohol_consumed"}
+    required = {"date", "timestamp", "meals", "weight", "glasses_of_fluid", "alcohol_consumed"}
     if not required.issubset(frame.columns):
         raise ValueError(f"{path} is missing required reporting columns")
-    frame["day"] = pd.to_datetime(frame["date"], format="%d/%m/%Y", errors="coerce")
+    frame["day"] = pd.to_datetime(frame["date"].astype("string").str.strip(), format="%d/%m/%Y", errors="coerce")
+    frame["submitted"] = pd.to_datetime(frame["timestamp"].astype("string").str.strip(), format="%d/%m/%Y %H:%M:%S", errors="coerce")
     frame["nutrition_weight"] = pd.to_numeric(frame["weight"], errors="coerce")
     frame["nutrition_fluid_glasses"] = pd.to_numeric(frame["glasses_of_fluid"], errors="coerce")
     frame["nutrition_meal_count"] = frame["meals"].map(
@@ -550,13 +644,51 @@ def _read_reporting(path: Path, audit: dict[str, Any]) -> dict[str, pd.Series]:
     )
     for column in columns:
         frame[column] = pd.to_numeric(frame[column], errors="coerce")
-    daily = frame.dropna(subset=["day"]).groupby("day")[list(columns)].mean().sort_index()
+    frame.loc[~(np.isfinite(frame["nutrition_weight"]) & (frame["nutrition_weight"] > 0)), "nutrition_weight"] = np.nan
+    frame.loc[~(np.isfinite(frame["nutrition_fluid_glasses"]) & (frame["nutrition_fluid_glasses"] >= 0)), "nutrition_fluid_glasses"] = np.nan
+    valid = frame["day"].notna() & frame["submitted"].notna() & (frame["submitted"].dt.normalize() >= frame["day"])
     audit["files"][str(path)] = {
-        "records": int(len(frame)),
-        "skipped": int(frame["day"].isna().sum()),
+        "records": int(len(frame)), "skipped": int((~valid).sum()),
         "missing_weight": int(frame["nutrition_weight"].isna().sum()),
+        "late_reports": int((frame["submitted"].dt.normalize() > frame["day"]).sum()),
     }
-    return {name: daily[name] for name in daily.columns}
+    return frame.loc[valid, ["day", "submitted", *columns]].sort_values("submitted", kind="stable")
+
+
+def _reporting_as_of(frame: pd.DataFrame, day: pd.Timestamp) -> dict[str, pd.Series]:
+    # Saat dilimi doğrulanmadığından aynı gün gönderilen raporları kullanma.
+    # Önceki takvim günlerinde gönderilmiş en son uygun kayıt seçilir.
+    eligible = frame.loc[(frame["day"] < day) & (frame["submitted"].dt.normalize() < day)]
+    daily = eligible.drop_duplicates("day", keep="last").set_index("day").sort_index()
+    return {name: daily[name] for name in daily if name.startswith("nutrition_")}
+
+
+
+def _read_injury_history(path: Path, audit: dict[str, Any]) -> dict[str, pd.Series]:
+    """Only explicit snapshots: empty mapping means no injury, missing means unknown."""
+    frame = pd.read_csv(path)
+    frame["time"] = pd.to_datetime(frame["effective_time_frame"], errors="coerce", utc=True, format="ISO8601").dt.tz_convert(None)
+    records = []
+    for _, row in frame.dropna(subset=["time"]).iterrows():
+        try:
+            snapshot = ast.literal_eval(str(row["injuries"]))
+            if not isinstance(snapshot, dict):
+                continue
+            severity = [str(v).strip().lower() for v in snapshot.values()]
+            if any(v not in {"minor", "major"} for v in severity):
+                continue
+        except (ValueError, SyntaxError):
+            continue
+        records.append({"time": row["time"], "injury_reported_count": float(len(snapshot)),
+                        "injury_minor_count": float(severity.count("minor")),
+                        "injury_major_count": float(severity.count("major"))})
+    audit["files"][str(path)] = {"records": len(frame), "skipped": len(frame) - len(records)}
+    if not records:
+        return {}
+    daily = pd.DataFrame(records).sort_values("time", kind="stable")
+    daily["day"] = daily["time"].dt.normalize()
+    daily = daily.drop_duplicates("day", keep="last").set_index("day")
+    return {name: daily[name].sort_index() for name in daily if name.startswith("injury_")}
 
 
 def _read_participant_series(
@@ -593,19 +725,23 @@ def _read_participant_series(
         series.update(_read_heart_rate_zones(zones_path, audit))
 
     score_path = fitbit_dir / "sleep_score.csv"
+    sleep_path = fitbit_dir / "sleep.json"
+    excluded_ids, score_id_timestamps, timing_audit = _sleep_timing_inventory(sleep_path, score_path)
+    audit["sleep_timing"] = timing_audit
     if score_path.exists():
-        score, timestamps, score_id_timestamps = _read_sleep_score(score_path, audit)
+        score, timestamps, _ = _read_sleep_score(score_path, audit, excluded_ids=excluded_ids)
         series.update(score)
         morning_sleep.update(score)
         morning_times.update({name: timestamps for name in score})
 
     sleep_path = fitbit_dir / "sleep.json"
     if sleep_path.exists():
-        sleep_sessions, timestamps, sleep_log_ids = _read_sleep_sessions(sleep_path, audit)
+        sleep_sessions, timestamps, sleep_log_ids = _read_sleep_sessions(sleep_path, audit, excluded_ids=excluded_ids)
         for day, log_id in sleep_log_ids.items():
             score_time = score_id_timestamps.get(log_id)
             if score_time is not None:
-                timestamps[day] = score_time
+                # Eşleşen skor zamanı, kesin bilinen bitişten daha erken olamaz.
+                timestamps[day] = max(score_time, timestamps.get(day, score_time))
         series.update(sleep_sessions)
         morning_sleep.update(sleep_sessions)
         morning_times.update({name: timestamps for name in sleep_sessions})
@@ -618,11 +754,7 @@ def _read_participant_series(
     if exercise_path.exists():
         series.update(_read_exercise(exercise_path, audit))
 
-    if include_reporting:
-        reporting_path = participant_dir / "googledocs" / "reporting.csv"
-        if reporting_path.exists():
-            series.update(_read_reporting(reporting_path, audit))
-
+    # Google Docs kayıtları hedef gün bazında ayrıca filtrelenir.
     return series, morning_sleep, morning_times
 
 
@@ -656,6 +788,7 @@ def _history_features(
                     float(values.sum()) if not values.empty else np.nan
                 )
 
+    # Oran yalnızca bildirilen geçerli yükleri temsil eder; gerçek toplam yük değildir.
     srpe_load = series_by_name.get("srpe_load")
     if srpe_load is not None:
         acute_start = day - pd.Timedelta(days=3)
@@ -690,11 +823,14 @@ def _morning_features(
             or measurement_time > report_time
         ):
             features[f"morning_{name}"] = np.nan
+            features[f"morning_{name}_delta28"] = np.nan
             continue
         value = float(series.loc[day])
         features[f"morning_{name}"] = value
         start = day - pd.Timedelta(days=28)
         baseline = series.loc[(series.index >= start) & (series.index < day)].dropna()
+        baseline = baseline.loc[[d for d in baseline.index if
+            d not in timestamp_by_name[name] or timestamp_by_name[name][d] <= report_time]]
         features[f"morning_{name}_delta28"] = (
             value - float(baseline.mean()) if not baseline.empty else np.nan
         )
@@ -702,15 +838,20 @@ def _morning_features(
 
 
 def build_daily_dataset(
-    data_root: Path, include_reporting: bool = True
+    data_root: Path, include_reporting: bool = True,
+    *, participants: set[str] | None = None, sleep_delay_minutes: int = 0,
 ) -> tuple[pd.DataFrame, dict[str, Any]]:
-    """Build one row per reported participant-day with strictly historical inputs."""
+    """Build daily features. Default: development users only; test opt-in is explicit."""
+    if sleep_delay_minutes < 0:
+        raise ValueError("sleep_delay_minutes must be nonnegative")
     data_root = data_root.resolve()
     rows: list[dict[str, Any]] = []
     audits: dict[str, Any] = {}
 
     for participant_dir in sorted(
         path for path in data_root.glob("p*") if path.is_dir()
+        and path.name in (participants if participants is not None else
+                          {f"p{i:02d}" for i in range(1, 17)} - TEST_PARTICIPANTS)
     ):
         wellness_path = participant_dir / "pmsys" / "wellness.csv"
         if not wellness_path.exists():
@@ -726,14 +867,36 @@ def build_daily_dataset(
         series, morning_sleep, morning_times = _read_participant_series(
             participant_dir, participant_audit, include_reporting
         )
+        # Delay is hypothetical, applied to known sleep event proxies only.
+        delay = pd.Timedelta(minutes=sleep_delay_minutes)
+        morning_times = {name: {d: t + delay for d, t in times.items()} for name, times in morning_times.items()}
         series.update(wellness_history)
+        reporting_path = participant_dir / "googledocs" / "reporting.csv"
+        reporting = (_read_reporting(reporting_path, participant_audit)
+                     if include_reporting and reporting_path.exists() else None)
+        injury_path = participant_dir / "pmsys" / "injury.csv"
+        if injury_path.exists():
+            series.update(_read_injury_history(injury_path, participant_audit))
         audits[participant_dir.name] = {
             "wellness": wellness_audit,
             "files": participant_audit["files"],
+            "sleep_timing": participant_audit["sleep_timing"],
         }
 
         for day in daily_wellness.index:
-            features = _history_features(day, series)
+            if pd.isna(daily_wellness.at[day, "fatigue"]):
+                continue
+            day_series = dict(series)
+            # Bilinen uyku tamamlanma zamanı hedef gün başlangıcından sonra ise
+            # geçmiş gün özelliği olarak da kullanılmaz.
+            for name, timestamps in morning_times.items():
+                source = day_series[name]
+                day_series[name] = source.loc[[
+                    d for d in source.index if d not in timestamps or timestamps[d] < day
+                ]]
+            if reporting is not None:
+                day_series.update(_reporting_as_of(reporting, day))
+            features = _history_features(day, day_series)
             features.update(
                 _morning_features(
                     day,
@@ -762,11 +925,18 @@ def build_daily_dataset(
     feature_columns = [column for column in dataset.columns if column.startswith(("history_", "morning_"))]
     target_rows = dataset["fatigue"].notna()
     label_counts = {
-        str(int(label)): int(count)
+        format(float(label), "g"): int(count)
         for label, count in dataset.loc[target_rows, "fatigue"].value_counts().sort_index().items()
     }
     audit = {
         "data_root": str(data_root),
+        "fatigue_scale": "1=most tired, 5=most fresh",
+        "high_fatigue_threshold": HIGH_FATIGUE_THRESHOLD,
+        "high_fatigue_days": int((dataset["fatigue"] <= HIGH_FATIGUE_THRESHOLD).sum()),
+        "test_participants_included": sorted(set(dataset["participant"]) & TEST_PARTICIPANTS),
+        "calendar_policy": "PMSys UTC; Fitbit export dates; reporting prior submission date only",
+        "sleep_timing_policy": "Quarantine conflicting matched logs in both score/session streams before daily selection; unmatched historical dates assumed past; sync and report submission time unverified.",
+        "sleep_delay_minutes": sleep_delay_minutes,
         "participants": int(dataset["participant"].nunique()),
         "participant_days": int(len(dataset)),
         "valid_target_days": int(target_rows.sum()),
@@ -792,8 +962,8 @@ def build_daily_dataset(
     return dataset, audit
 
 
-def load_participant_profiles(workbook_path: Path) -> dict[str, dict[str, Any]]:
-    """Read participant attributes for simulator setup, not fatigue model inputs."""
+def load_participant_profiles(workbook_path: Path, *, participants: set[str] | None = None) -> dict[str, dict[str, Any]]:
+    """Read participant metadata separately, not automatic fatigue model inputs."""
     frame = pd.read_excel(workbook_path, header=1)
     id_column = "Participant ID"
     if id_column not in frame.columns:
@@ -802,7 +972,8 @@ def load_participant_profiles(workbook_path: Path) -> dict[str, dict[str, Any]]:
     profiles: dict[str, dict[str, Any]] = {}
     for _, row in frame.iterrows():
         participant = str(row.get(id_column, "")).strip()
-        if not participant.startswith("p"):
+        if participant not in (participants if participants is not None else
+                               {f"p{i:02d}" for i in range(1, 17)} - TEST_PARTICIPANTS):
             continue
 
         flags: list[str] = []
@@ -887,7 +1058,7 @@ def injury_state_at(
     if not required.issubset(frame.columns):
         raise ValueError(f"{path} is missing required injury columns")
     frame["timestamp"] = pd.to_datetime(
-        frame["effective_time_frame"], errors="coerce", utc=True
+        frame["effective_time_frame"], errors="coerce", utc=True, format="ISO8601"
     )
     frame = frame.dropna(subset=["timestamp"])
     cutoff = pd.Timestamp(as_of)

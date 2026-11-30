@@ -1,0 +1,353 @@
+{
+  "schema_version": "2.0.0",
+  "project": "PersonaFit — PMData personalized fatigue prediction",
+  "status": "revised_development_protocol_after_preliminary_cv_and_label_correction",
+  "version_date": "2026-11-29",
+  "provenance": {
+    "supersedes": "experiment_protocol.json v1.0.0 (retain unchanged)",
+    "historical_split_sha256": "8f053e7dc1ee6a4fd7d34a7a590079a11fe53cc9036328b27a63f2fc1a76437e",
+    "split_sha256": "d095f235f8797d8f14e9ff4bf77422fbb6aaf682e08523e4480d77b75ff98e10",
+    "base_features_sha256": "2bd3d410c51397820977d2f1386837b2ae34575bbff50f38124598eafe3b1618",
+    "enriched_features_sha256": "e182fc23e5879930b19d42e4122a968a46bb73b144eaf659a16b21e8f3647473",
+    "feature_enrichment_sha256": "f04699b135facff6e26fe889a84a1f461a1fbf41e28ec45dbf57d3f2948ccd22",
+    "note": "Prior experiments and preliminary CV already informed this plan; not a prospective preregistration. Old fatigue>=4 outcomes are not evidence for high fatigue."
+  },
+  "data": {
+    "dataset": "PMData",
+    "participants_total": 16,
+    "development": [
+      "p01",
+      "p02",
+      "p03",
+      "p04",
+      "p06",
+      "p07",
+      "p08",
+      "p09",
+      "p10",
+      "p11",
+      "p13",
+      "p14",
+      "p15",
+      "p16"
+    ],
+    "sealed_test": [
+      "p05",
+      "p12"
+    ],
+    "prepared_features": "outputs/fatigue_daily.csv",
+    "enriched_features": "outputs/fatigue_enriched.csv",
+    "sealed_split_path": "outputs/split.json",
+    "target_column": "fatigue",
+    "target_scale": [
+      1,
+      5
+    ],
+    "scale_direction": "1 most tired, 5 most fresh",
+    "high_fatigue_rule": "fatigue <= 2",
+    "high_fatigue_threshold": 2,
+    "negative_rule": "fatigue > 2",
+    "preserve_fractional_labels": true,
+    "development_snapshot": {
+      "rows": 1512,
+      "positive_rows": 506,
+      "negative_rows": 1006,
+      "base_features": 299,
+      "added_features": 37,
+      "candidate_features": 336
+    },
+    "same_day_features": "Only available before first target report; unverified timezone or availability must be flagged/excluded from strict scenario. Daily median target is a daily summary, not necessarily the first report.",
+    "history_policy": "Past calendar days only for sensor windows; personal features from earlier observed labels only. Earlier questionnaire availability is assumed and must be qualified.",
+    "scenarios": [
+      "online follow-up with previous self-reports",
+      "sensor-only without previous wellness labels or their derivatives",
+      "cold start by prior observation count"
+    ],
+    "test_policy": "Do not read or prepare sealed participant contents for model selection. Prior general audits and historical test identity selection mean test is held out from current development, not necessarily historically untouched."
+  },
+  "validation": {
+    "primary": {
+      "name": "grouped_7x12_2",
+      "folds": 7,
+      "train_people_per_fold": 12,
+      "validation_people_per_fold": 2,
+      "source": "outputs/split.json",
+      "selection_allowed": true,
+      "pooled_scoring": "One OOF prediction per row per candidate; exploratory if candidate selection uses these scores."
+    },
+    "secondary": [
+      {
+        "name": "stratified_10",
+        "folds": 10,
+        "shuffle": true,
+        "random_state": 42,
+        "selection_allowed": false,
+        "limitation": "Same participant and adjacent days may cross folds; comparison only."
+      },
+      {
+        "name": "grouped_10",
+        "folds": 10,
+        "selection_allowed": false
+      },
+      {
+        "name": "LOPO_14",
+        "folds": 14,
+        "selection_allowed": false
+      }
+    ],
+    "nested": {
+      "outer": "fixed 7 development folds",
+      "inner": "GroupKFold(4) on outer training people only",
+      "fit_inside_inner": [
+        "imputation",
+        "scaling",
+        "feature selection",
+        "hyperparameter selection",
+        "threshold selection if any"
+      ],
+      "note": "Prior exploratory discovery on same cohort limits independent interpretation."
+    },
+    "sealed_test": {
+      "participants": [
+        "p05",
+        "p12"
+      ],
+      "run_only_after_all_model_and_threshold_decisions": true,
+      "one_off": true,
+      "no_retraining_after_viewing_results": true
+    }
+  },
+  "analysis_common": {
+    "random_seed": 42,
+    "bootstrap": {
+      "unit": "participant",
+      "iterations": 2000,
+      "confidence_level": 0.95,
+      "interval": "percentile",
+      "invalid_draws": "Omit undefined metrics; report valid and invalid counts. Intervals conditional on OOF predictions, not full training uncertainty."
+    },
+    "report": [
+      "pooled OOF metrics",
+      "fold mean and sample standard deviation",
+      "per-person metrics",
+      "support and undefined metrics",
+      "feature lists and missingness",
+      "participant overlap",
+      "runtime and versions"
+    ],
+    "leakage_policy": "Fit all learned preprocessing and selection inside training folds. Full-development descriptive correlations are exploratory only; do not use them as an outer-fold-independent feature selection step. No target, participant ID or raw date as model feature. Past labels allowed only in declared follow-up scenario.",
+    "no_test_based_tuning": true
+  },
+  "metrics": {
+    "regression": {
+      "primary": "MAE",
+      "secondary": [
+        "RMSE",
+        "R2",
+        "per_person_MAE",
+        "daily_change_MAE"
+      ],
+      "prediction_bounds": [
+        1,
+        5
+      ],
+      "derived_alert_threshold": 2.5,
+      "derived_alert_note": "Exploratory fixed threshold; distinct from true fatigue<=2."
+    },
+    "classification": {
+      "primary": "average_precision",
+      "secondary": [
+        "ROC_AUC",
+        "F1_positive",
+        "balanced_accuracy",
+        "MCC",
+        "accuracy",
+        "precision",
+        "recall",
+        "specificity",
+        "within_person_AUC",
+        "recall_at_10pct",
+        "precision_at_10pct"
+      ],
+      "default_probability_threshold": 0.5,
+      "random_AP_reference": "observed prevalence (506/1512 in current snapshot)",
+      "random_AUC_reference": 0.5,
+      "within_person_AUC": "Require >=3 positives and >=3 negatives; report eligible count.",
+      "top10_policy": "Retrospective pooled ranking of ceil(0.10*N) days; deterministic participant/date tie break; not a prospective alarm threshold.",
+      "calibration": "Scores are not clinical risk probabilities; calibration only within training folds if studied."
+    }
+  },
+  "experiments": [
+    {
+      "id": "V2_00_cv_comparison",
+      "script": "02_yorgunluk_tahmini/compare_cv.py",
+      "status": "completed_preliminary",
+      "scope": "5 features, Dummy and Logistic Regression; repeat after final candidate selection"
+    },
+    {
+      "id": "V2_01_feature_audit",
+      "status": "planned",
+      "scope": [
+        "all 336 candidate features",
+        "missingness overall and per participant",
+        "constant and duplicate features",
+        "Pearson and Spearman vs raw fatigue and binary target",
+        "within-person correlations with support",
+        "sensor proxy correlations",
+        "feature availability and temporal checks"
+      ],
+      "decision": "No automatic global deletion; report candidate flags and apply selection inside folds."
+    },
+    {
+      "id": "V2_02_feature_groups",
+      "scripts": [
+        "06_deneyler/experiment_25_feature_groups.py",
+        "06_deneyler/experiment_ablation.py",
+        "06_deneyler/feature_combination_followup.py",
+        "06_deneyler/individual_feature_ablation.py"
+      ],
+      "scope": [
+        "revisit legacy 25-feature candidates",
+        "past fatigue/personal",
+        "sleep",
+        "cardio",
+        "training load",
+        "movement/activity/exercise",
+        "other wellness",
+        "nutrition",
+        "injury",
+        "sensor-only",
+        "availability indicators"
+      ],
+      "rule": "Freeze exact column lists before model fitting; compare same learner and folds."
+    },
+    {
+      "id": "V2_03_legacy_feature_sets",
+      "scripts": [
+        "02_yorgunluk_tahmini/experiment_high_fatigue_new_13_features.py",
+        "02_yorgunluk_tahmini/experiment_high_fatigue_core9_sleep4.py"
+      ],
+      "scope": [
+        "old 13",
+        "new 13",
+        "CORE9",
+        "CORE9+SLEEP4"
+      ],
+      "note": "Historical candidate sets, not validated winners under corrected label."
+    },
+    {
+      "id": "V2_04_models",
+      "scripts": [
+        "02_yorgunluk_tahmini/train_grouped.py",
+        "06_deneyler/compare_recommended_algorithms.py",
+        "06_deneyler/experiment_high_fatigue.py"
+      ],
+      "regression": [
+        "Dummy median",
+        "previous report",
+        "shrunk personal median",
+        "Ridge",
+        "DecisionTree",
+        "RandomForest",
+        "ExtraTrees",
+        "GradientBoosting",
+        "HistGradientBoosting",
+        "SVR",
+        "KNeighbors",
+        "XGBoost if installed"
+      ],
+      "classification": [
+        "Dummy majority",
+        "previous report",
+        "personal historical positive rate",
+        "LogisticRegression",
+        "DecisionTree",
+        "RandomForest",
+        "ExtraTrees",
+        "GradientBoosting",
+        "HistGradientBoosting",
+        "SVC",
+        "KNeighbors",
+        "XGBoost if installed",
+        "CatBoost if installed"
+      ],
+      "personal_median_shrinkage_k": 5,
+      "rule": "Freeze configurations before fitting; compare same folds and features."
+    },
+    {
+      "id": "V2_05_weighting",
+      "scripts": [
+        "06_deneyler/compare_logistic_class_weight.py",
+        "06_deneyler/weighted_gbm_exploratory.py"
+      ],
+      "scope": "Unweighted versus balanced classification and high-fatigue weighted regression; weights derived only from training or fixed before fit."
+    },
+    {
+      "id": "V2_06_sleep_ablation",
+      "scope": "Matched with/without sleep and sensor-only comparisons; include coverage and timing limitations."
+    },
+    {
+      "id": "V2_07_change_and_cold_start",
+      "scripts": [
+        "06_deneyler/daily_change_exploratory.py",
+        "06_deneyler/experiment_fatigue_change_errors.py",
+        "06_deneyler/experiment_cold_start.py"
+      ],
+      "cold_start_bins_prior_reports": [
+        [
+          0,
+          6
+        ],
+        [
+          7,
+          13
+        ],
+        [
+          14,
+          null
+        ]
+      ],
+      "change_rule": "Use consecutive calendar-day pairs for daily change; negative raw score change means worsening fatigue."
+    },
+    {
+      "id": "V2_08_nested_selection",
+      "script": "06_deneyler/nested_model_selection.py",
+      "scope": "Grouped inner optimization, outer fixed seven folds; include feature selection in inner training."
+    },
+    {
+      "id": "V2_09_robustness",
+      "script": "06_deneyler/experiment_lopo.py",
+      "scope": "Final candidate comparison across all four CV schemes without selection on secondary results."
+    },
+    {
+      "id": "V2_10_final_fit_and_test",
+      "script": "07_testler/test_grouped.py",
+      "scope": "Freeze model, feature list, preprocessing and thresholds; fit 14 dev participants then evaluate separately prepared p05/p12 once."
+    }
+  ],
+  "model_selection": {
+    "regression": "Prefer lower nested OOF MAE; compare personal median and report number of participants improved; historical 9/14 rule descriptive, not significance test.",
+    "classification": "Prefer higher nested OOF AP; report ROC-AUC, positive F1 and recall tradeoffs and baseline comparison.",
+    "tie": "Prefer simpler model when performance differences are uncertain; no combined regression/classification score.",
+    "old_targets": "Retired due to changed positive definition and prevalence; no new arbitrary success cutoff.",
+    "secondary_cv_selection_allowed": false
+  },
+  "reproducibility": {
+    "preserve_old_protocol_and_outputs": true,
+    "do_not_overwrite_split_json": true,
+    "outputs_namespace": "outputs/v2/ for future experiments; existing preliminary cv_comparison and enriched data retained",
+    "save_oof_predictions": true,
+    "save_exact_feature_mapping": true,
+    "save_seed_versions_split_hash": true,
+    "raw_data_commit_allowed": false
+  },
+  "scope": {
+    "included": "PMData supervised fatigue prediction only",
+    "excluded": [
+      "RL",
+      "DQN",
+      "simulated exercise recommendation",
+      "clinical safety claims"
+    ]
+  }
+}
