@@ -1,0 +1,5 @@
+﻿yontem,egitim_tekrari,toplam_odul_ortalama,toplam_odul_tohum_std,riskli_gun_yuzde_ortalama,riskli_gun_yuzde_tohum_std,kondisyon_degisim_ortalama,kondisyon_degisim_tohum_std,yorgunluk_degisim_ortalama,yorgunluk_degisim_tohum_std,ortalama_yorgunluk_ortalama,ortalama_yorgunluk_tohum_std,tamamlanan_egzersiz_dakika_ortalama,tamamlanan_egzersiz_dakika_tohum_std,egzersiz_secilen_gun_ortalama,egzersiz_secilen_gun_tohum_std,tamamlama_yuzde_ortalama,tamamlama_yuzde_tohum_std
+Rastgele,0,2.7444,,4.4444,,0.227,,-0.7795,,2.6177,,970.5,,47.9,,93.61,
+Kural tabanlı,0,6.4956,,0.0,,0.2345,,-0.4132,,2.8849,,1314.8333,,59.6,,97.8239,
+Q-Learning,3,5.9817,0.1687,0.0,0.0,0.2173,0.0061,-0.4978,0.1394,2.3037,0.1104,1180.6667,21.6647,57.4444,0.5834,97.6308,0.8716
+DQN,3,6.4343,0.0222,0.0,0.0,0.2355,0.0016,-0.3327,0.1113,2.8042,0.1232,1294.6667,17.7255,59.9778,0.0385,97.333,0.1111

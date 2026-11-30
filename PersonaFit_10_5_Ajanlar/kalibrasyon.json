@@ -1,0 +1,56 @@
+{
+  "yuzdelikler": [
+    0.05,
+    0.25,
+    0.5,
+    0.75,
+    0.95
+  ],
+  "egitim_katilimci_sayisi": 12,
+  "sinyaller": {
+    "uyku_dakika": {
+      "degerler": [
+        226.5,
+        358.0,
+        409.0,
+        460.5,
+        535.5
+      ],
+      "gozlem": 216,
+      "katilimci": 6
+    },
+    "dinlenik_nabiz": {
+      "degerler": [
+        52.57435212135315,
+        57.14580249786377,
+        62.84377193450928,
+        66.26311206817627,
+        68.90446071624756
+      ],
+      "gozlem": 572,
+      "katilimci": 4
+    },
+    "adim": {
+      "degerler": [
+        518.0,
+        2914.0,
+        8198.0,
+        12904.5,
+        19211.0
+      ],
+      "gozlem": 791,
+      "katilimci": 6
+    },
+    "yorgunluk": {
+      "degerler": [
+        2.0,
+        3.0,
+        3.0,
+        4.0,
+        4.0
+      ],
+      "gozlem": 726,
+      "katilimci": 12
+    }
+  }
+}
