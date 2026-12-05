@@ -1,0 +1,44 @@
+{
+  "ayrim": {
+    "test": [
+      "p07",
+      "p16"
+    ],
+    "dogrulama": [
+      "p11",
+      "p12"
+    ],
+    "egitim": [
+      "p01",
+      "p02",
+      "p03",
+      "p04",
+      "p05",
+      "p06",
+      "p08",
+      "p09",
+      "p10",
+      "p13",
+      "p14",
+      "p15"
+    ]
+  },
+  "ridge_alpha": 0.1,
+  "rf_ayar": [
+    100,
+    0.5
+  ],
+  "girdiler": [
+    "adim",
+    "adim_5dk",
+    "adim_15dk",
+    "adim_30dk",
+    "adim_60dk",
+    "egzersiz_dakikasi",
+    "uykuda",
+    "saat",
+    "hafta_sonu",
+    "egzersiz_turu"
+  ],
+  "hedef": "nabiz - dinlenik_nabiz (tahmine dinlenik nabiz geri eklenir)"
+}

@@ -1,0 +1,10 @@
+# Ham PMData verisi (indirilip bu klasore konur, depoya eklenmez)
+p[0-9][0-9]/
+participant-overview.xlsx
+katilimci_dosyalari/
+
+# Buyuk ara dosyalar (yeniden uretilebilir)
+analiz/*.pkl
+
+__pycache__/
+.ipynb_checkpoints/

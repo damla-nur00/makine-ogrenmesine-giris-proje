@@ -1,0 +1,17 @@
+﻿participant_id,cinsiyet,yas,maks_nabiz,maks_nabiz_kaynak,dinlenik_nabiz,dinlenik_nabiz_kaynak,gozlenen_nabiz_p99_9,gecerli_gun,toplam_gun
+p01,erkek,48,182.0,beyan,52.2,fitbit_dinlenik_medyan,157.8,151,152
+p02,erkek,60,169.0,beyan,47.0,fitbit_dinlenik_medyan,154.6,144,148
+p03,erkek,25,157.0,beyan,56.3,fitbit_dinlenik_medyan,144.3,84,152
+p04,kadin,26,195.0,beyan,70.4,fitbit_dinlenik_medyan,165.9,145,146
+p05,erkek,35,184.0,beyan,63.5,fitbit_dinlenik_medyan,137.0,140,152
+p06,erkek,42,181.0,beyan,50.6,fitbit_dinlenik_medyan,161.3,151,152
+p07,erkek,26,189.8,tanaka_208-0.7*yas,58.0,fitbit_dinlenik_medyan,180.5,146,147
+p08,erkek,27,200.0,beyan,55.2,fitbit_dinlenik_medyan,181.9,136,142
+p09,erkek,26,183.0,beyan,60.8,fitbit_dinlenik_medyan,147.5,135,152
+p10,kadin,38,197.0,beyan,68.2,fitbit_dinlenik_medyan,174.3,109,114
+p11,kadin,25,203.0,beyan,63.6,fitbit_dinlenik_medyan,178.0,119,124
+p12,erkek,27,189.1,tanaka_208-0.7*yas,64.8,gunduz_uyanik_p5_medyan,180.6,91,143
+p13,erkek,31,186.0,beyan,57.0,fitbit_uyku_skoru_medyan,148.7,63,137
+p14,erkek,45,190.0,beyan,64.5,fitbit_dinlenik_medyan,169.8,118,139
+p15,erkek,54,170.2,tanaka_208-0.7*yas,54.1,fitbit_dinlenik_medyan,164.4,143,144
+p16,erkek,23,199.0,beyan,66.8,fitbit_dinlenik_medyan,124.0,150,152

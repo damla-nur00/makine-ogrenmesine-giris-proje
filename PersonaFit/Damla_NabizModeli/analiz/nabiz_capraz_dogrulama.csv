@@ -1,0 +1,61 @@
+﻿deney,kat,test_kisileri,model,MAE,RMSE,R2,MAE_egzersiz
+A) Secilen: hareket + baglam,1,"p06,p10,p14,p16",Egitim ortalamasi (naif),11.834,16.188,-0.003,44.611
+A) Secilen: hareket + baglam,1,"p06,p10,p14,p16",Ridge,6.883,9.249,0.672,14.749
+A) Secilen: hareket + baglam,1,"p06,p10,p14,p16",Random Forest,6.586,8.853,0.7,13.686
+A) Secilen: hareket + baglam,2,"p01,p03,p05,p09",Egitim ortalamasi (naif),12.727,15.704,-0.029,35.87
+A) Secilen: hareket + baglam,2,"p01,p03,p05,p09",Ridge,7.173,9.548,0.62,12.553
+A) Secilen: hareket + baglam,2,"p01,p03,p05,p09",Random Forest,6.832,9.168,0.649,9.968
+A) Secilen: hareket + baglam,3,"p04,p08,p13,p15",Egitim ortalamasi (naif),14.102,18.902,-0.001,44.884
+A) Secilen: hareket + baglam,3,"p04,p08,p13,p15",Ridge,7.759,10.589,0.686,15.321
+A) Secilen: hareket + baglam,3,"p04,p08,p13,p15",Random Forest,7.384,10.079,0.715,13.326
+A) Secilen: hareket + baglam,4,"p02,p07,p11,p12",Egitim ortalamasi (naif),15.337,20.565,-0.004,44.943
+A) Secilen: hareket + baglam,4,"p02,p07,p11,p12",Ridge,7.932,11.187,0.703,14.845
+A) Secilen: hareket + baglam,4,"p02,p07,p11,p12",Random Forest,7.725,11.078,0.709,13.921
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",1,"p06,p10,p14,p16",Egitim ortalamasi (naif),11.834,16.188,-0.003,44.611
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",1,"p06,p10,p14,p16",Ridge,7.038,9.375,0.664,14.817
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",1,"p06,p10,p14,p16",Random Forest,6.803,9.053,0.686,12.648
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",2,"p01,p03,p05,p09",Egitim ortalamasi (naif),12.727,15.704,-0.029,35.87
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",2,"p01,p03,p05,p09",Ridge,7.174,9.683,0.609,12.789
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",2,"p01,p03,p05,p09",Random Forest,6.707,8.985,0.663,9.818
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",3,"p04,p08,p13,p15",Egitim ortalamasi (naif),14.102,18.902,-0.001,44.884
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",3,"p04,p08,p13,p15",Ridge,8.082,11.033,0.659,15.604
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",3,"p04,p08,p13,p15",Random Forest,7.579,10.375,0.699,13.778
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",4,"p02,p07,p11,p12",Egitim ortalamasi (naif),15.337,20.565,-0.004,44.943
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",4,"p02,p07,p11,p12",Ridge,7.94,11.19,0.703,14.898
+"B) + kisi bilgisi (yas, cinsiyet, maks. nabiz)",4,"p02,p07,p11,p12",Random Forest,7.634,10.888,0.719,13.058
+"C) + onceki gun yorgunluk (ATL, CTL)",1,"p06,p10,p14,p16",Egitim ortalamasi (naif),11.834,16.188,-0.003,44.611
+"C) + onceki gun yorgunluk (ATL, CTL)",1,"p06,p10,p14,p16",Ridge,6.863,9.239,0.673,14.72
+"C) + onceki gun yorgunluk (ATL, CTL)",1,"p06,p10,p14,p16",Random Forest,6.73,9.023,0.688,12.923
+"C) + onceki gun yorgunluk (ATL, CTL)",2,"p01,p03,p05,p09",Egitim ortalamasi (naif),12.727,15.704,-0.029,35.87
+"C) + onceki gun yorgunluk (ATL, CTL)",2,"p01,p03,p05,p09",Ridge,7.147,9.548,0.62,12.554
+"C) + onceki gun yorgunluk (ATL, CTL)",2,"p01,p03,p05,p09",Random Forest,6.99,9.17,0.649,10.776
+"C) + onceki gun yorgunluk (ATL, CTL)",3,"p04,p08,p13,p15",Egitim ortalamasi (naif),14.102,18.902,-0.001,44.884
+"C) + onceki gun yorgunluk (ATL, CTL)",3,"p04,p08,p13,p15",Ridge,7.787,10.586,0.686,15.303
+"C) + onceki gun yorgunluk (ATL, CTL)",3,"p04,p08,p13,p15",Random Forest,7.596,10.243,0.706,13.401
+"C) + onceki gun yorgunluk (ATL, CTL)",4,"p02,p07,p11,p12",Egitim ortalamasi (naif),15.337,20.565,-0.004,44.943
+"C) + onceki gun yorgunluk (ATL, CTL)",4,"p02,p07,p11,p12",Ridge,8.0,11.182,0.703,14.774
+"C) + onceki gun yorgunluk (ATL, CTL)",4,"p02,p07,p11,p12",Random Forest,7.675,10.973,0.714,13.243
+D) Yalnizca bu dakikanin adimi,1,"p06,p10,p14,p16",Egitim ortalamasi (naif),11.834,16.188,-0.003,44.611
+D) Yalnizca bu dakikanin adimi,1,"p06,p10,p14,p16",Ridge,8.865,11.546,0.49,18.854
+D) Yalnizca bu dakikanin adimi,1,"p06,p10,p14,p16",Random Forest,8.571,11.119,0.527,16.302
+D) Yalnizca bu dakikanin adimi,2,"p01,p03,p05,p09",Egitim ortalamasi (naif),12.727,15.704,-0.029,35.87
+D) Yalnizca bu dakikanin adimi,2,"p01,p03,p05,p09",Ridge,9.187,11.794,0.42,14.03
+D) Yalnizca bu dakikanin adimi,2,"p01,p03,p05,p09",Random Forest,8.882,11.418,0.456,12.924
+D) Yalnizca bu dakikanin adimi,3,"p04,p08,p13,p15",Egitim ortalamasi (naif),14.102,18.902,-0.001,44.884
+D) Yalnizca bu dakikanin adimi,3,"p04,p08,p13,p15",Ridge,9.876,13.172,0.514,20.509
+D) Yalnizca bu dakikanin adimi,3,"p04,p08,p13,p15",Random Forest,9.565,12.781,0.543,19.605
+D) Yalnizca bu dakikanin adimi,4,"p02,p07,p11,p12",Egitim ortalamasi (naif),15.337,20.565,-0.004,44.943
+D) Yalnizca bu dakikanin adimi,4,"p02,p07,p11,p12",Ridge,10.044,13.888,0.542,19.947
+D) Yalnizca bu dakikanin adimi,4,"p02,p07,p11,p12",Random Forest,9.819,13.541,0.565,19.107
+E) Egzersiz bilgisi yok,1,"p06,p10,p14,p16",Egitim ortalamasi (naif),11.834,16.188,-0.003,44.611
+E) Egzersiz bilgisi yok,1,"p06,p10,p14,p16",Ridge,6.989,9.54,0.652,18.794
+E) Egzersiz bilgisi yok,1,"p06,p10,p14,p16",Random Forest,6.678,9.05,0.686,15.316
+E) Egzersiz bilgisi yok,2,"p01,p03,p05,p09",Egitim ortalamasi (naif),12.727,15.704,-0.029,35.87
+E) Egzersiz bilgisi yok,2,"p01,p03,p05,p09",Ridge,7.157,9.474,0.625,11.618
+E) Egzersiz bilgisi yok,2,"p01,p03,p05,p09",Random Forest,6.866,9.218,0.645,10.46
+E) Egzersiz bilgisi yok,3,"p04,p08,p13,p15",Egitim ortalamasi (naif),14.102,18.902,-0.001,44.884
+E) Egzersiz bilgisi yok,3,"p04,p08,p13,p15",Ridge,7.855,10.934,0.665,16.842
+E) Egzersiz bilgisi yok,3,"p04,p08,p13,p15",Random Forest,7.524,10.489,0.692,15.734
+E) Egzersiz bilgisi yok,4,"p02,p07,p11,p12",Egitim ortalamasi (naif),15.337,20.565,-0.004,44.943
+E) Egzersiz bilgisi yok,4,"p02,p07,p11,p12",Ridge,8.004,11.441,0.689,16.276
+E) Egzersiz bilgisi yok,4,"p02,p07,p11,p12",Random Forest,7.795,11.326,0.696,15.132

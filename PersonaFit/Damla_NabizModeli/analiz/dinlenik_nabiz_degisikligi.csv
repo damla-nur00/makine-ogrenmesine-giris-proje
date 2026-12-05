@@ -1,0 +1,11 @@
+﻿ölçü,ilk yöntemle,yeni yöntemle,notebook
+p12 dinlenik nabız (atım/dk),"65,0","64,8",02
+p13 dinlenik nabız (atım/dk),"52,8","57,0",02
+p13 ortalama CTL (simülatör),71 (Orta),55 (Orta),04
+p12 ortalama CTL (simülatör),66 (Orta),67 (Orta),04
+"Nabız modeli test MAE, Random Forest","6,84","6,82",03
+"Çapraz doğrulama MAE, Random Forest","7,17","7,13",03
+"ATL – kas ağrısı, kişi içi r","−0,20 (16/16 kişi)","−0,20 (16/16 kişi)",02
+"ATL – yorgunluk, kişi içi r","−0,11 (13/16 kişi)","−0,11 (13/16 kişi)",02
+Bisiklet ölçek katsayıları (hafif / orta),"0,81 / 1,21","0,82 / 1,19",04
+Seçilen ödülde basit kural / hafif yürüyüş / rastgele,"21,5 / 12,2 / 13,0","21,3 / 12,4 / 11,7",04
