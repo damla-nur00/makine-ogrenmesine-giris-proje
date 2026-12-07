@@ -9,7 +9,7 @@ Bu klasör projenin **güncellenmiş planını** ve şu ana kadar tamamlanan ad�
 ## 1. Plan neden değişti?
 
 İlk planda denetimli model, anketteki **yorgunluk puanını** tahmin edecekti. Bu üç nedenle bırakıldı:
-- **Veri az:** 16 kişide toplam ~1.500 günlük anket var. Bazı kişiler neredeyse her gün aynı puanı ("3") vermiş.
+- **Veri az:** 16 kişide toplam ~1.750 günlük anket var. Bazı kişiler neredeyse her gün aynı puanı ("3") vermiş.
 - **Öznel:** Bir kişinin "3"ü başka birinin "3"üyle aynı değil.
 - **Simülatörde kullanılamaz:** Simülatörün sorusu *"Bugün 45 dakika koşu önerirsek yarın ne kadar yorgun olur?"* Anket yalnızca geçmişte ne hissedildiğini söyler; yapılmamış bir egzersizin etkisini söyleyemez.
 
