@@ -1,0 +1,85 @@
+kat,kişi,model,ayar,MAE,MAE egzersiz
+1,p06,Ridge,alpha=0.1,6.6694,16.7429
+1,p13,Ridge,alpha=0.1,7.3941,16.0475
+1,p06,Ridge,alpha=10,6.6694,16.7427
+1,p13,Ridge,alpha=10,7.3939,16.0343
+1,p06,Ridge,alpha=1000,6.6738,16.8024
+1,p13,Ridge,alpha=1000,7.3789,14.9532
+1,p06,Random Forest,"min_samples_leaf=20, max_features=0.5",6.6252,16.0497
+1,p13,Random Forest,"min_samples_leaf=20, max_features=0.5",6.8767,9.0228
+1,p06,Random Forest,"min_samples_leaf=100, max_features=0.5",6.5713,15.4587
+1,p13,Random Forest,"min_samples_leaf=100, max_features=0.5",6.8542,8.6357
+1,p06,Random Forest,"min_samples_leaf=100, max_features=1.0",6.6504,17.0277
+1,p13,Random Forest,"min_samples_leaf=100, max_features=1.0",6.9088,9.5383
+2,p01,Ridge,alpha=0.1,6.0528,10.291
+2,p03,Ridge,alpha=0.1,7.7172,12.0363
+2,p01,Ridge,alpha=10,6.0528,10.289
+2,p03,Ridge,alpha=10,7.7172,12.0336
+2,p01,Ridge,alpha=1000,6.0515,10.1092
+2,p03,Ridge,alpha=1000,7.7165,11.7832
+2,p01,Random Forest,"min_samples_leaf=20, max_features=0.5",5.8692,10.0563
+2,p03,Random Forest,"min_samples_leaf=20, max_features=0.5",7.5262,10.8997
+2,p01,Random Forest,"min_samples_leaf=100, max_features=0.5",5.8376,10.0873
+2,p03,Random Forest,"min_samples_leaf=100, max_features=0.5",7.4927,10.9735
+2,p01,Random Forest,"min_samples_leaf=100, max_features=1.0",5.8682,10.186
+2,p03,Random Forest,"min_samples_leaf=100, max_features=1.0",7.562,11.1152
+3,p04,Ridge,alpha=0.1,8.0812,14.0017
+3,p12,Ridge,alpha=0.1,10.2563,11.5799
+3,p04,Ridge,alpha=10,8.0811,14.0001
+3,p12,Ridge,alpha=10,10.2562,11.5797
+3,p04,Ridge,alpha=1000,8.0758,13.8502
+3,p12,Ridge,alpha=1000,10.2521,11.5755
+3,p04,Random Forest,"min_samples_leaf=20, max_features=0.5",7.535,11.983
+3,p12,Random Forest,"min_samples_leaf=20, max_features=0.5",11.1169,10.3932
+3,p04,Random Forest,"min_samples_leaf=100, max_features=0.5",7.4867,11.5952
+3,p12,Random Forest,"min_samples_leaf=100, max_features=0.5",11.0994,10.6744
+3,p04,Random Forest,"min_samples_leaf=100, max_features=1.0",7.5221,12.0741
+3,p12,Random Forest,"min_samples_leaf=100, max_features=1.0",11.1542,10.9816
+4,p02,Ridge,alpha=0.1,6.7715,14.5629
+4,p10,Ridge,alpha=0.1,7.6038,10.1647
+4,p02,Ridge,alpha=10,6.7714,14.5619
+4,p10,Ridge,alpha=10,7.6039,10.1656
+4,p02,Ridge,alpha=1000,6.767,14.4752
+4,p10,Ridge,alpha=1000,7.6077,10.2673
+4,p02,Random Forest,"min_samples_leaf=20, max_features=0.5",6.4185,14.0965
+4,p10,Random Forest,"min_samples_leaf=20, max_features=0.5",7.0291,7.9911
+4,p02,Random Forest,"min_samples_leaf=100, max_features=0.5",6.3891,14.0927
+4,p10,Random Forest,"min_samples_leaf=100, max_features=0.5",7.0023,8.132
+4,p02,Random Forest,"min_samples_leaf=100, max_features=1.0",6.4186,14.1477
+4,p10,Random Forest,"min_samples_leaf=100, max_features=1.0",7.0274,8.1458
+5,p14,Ridge,alpha=0.1,7.2084,15.5078
+5,p15,Ridge,alpha=0.1,7.3042,16.7364
+5,p14,Ridge,alpha=10,7.2086,15.5099
+5,p15,Ridge,alpha=10,7.3042,16.7362
+5,p14,Ridge,alpha=1000,7.2212,15.7054
+5,p15,Ridge,alpha=1000,7.3039,16.7025
+5,p14,Random Forest,"min_samples_leaf=20, max_features=0.5",7.0969,15.3785
+5,p15,Random Forest,"min_samples_leaf=20, max_features=0.5",6.8188,14.321
+5,p14,Random Forest,"min_samples_leaf=100, max_features=0.5",7.0071,15.0458
+5,p15,Random Forest,"min_samples_leaf=100, max_features=0.5",6.803,14.5353
+5,p14,Random Forest,"min_samples_leaf=100, max_features=1.0",7.0753,15.6013
+5,p15,Random Forest,"min_samples_leaf=100, max_features=1.0",6.8833,15.2079
+6,p05,Ridge,alpha=0.1,7.9727,17.3757
+6,p11,Ridge,alpha=0.1,7.9905,16.3912
+6,p05,Ridge,alpha=10,7.9723,17.357
+6,p11,Ridge,alpha=10,7.9906,16.3954
+6,p05,Ridge,alpha=1000,7.9399,15.8547
+6,p11,Ridge,alpha=1000,7.9986,16.7687
+6,p05,Random Forest,"min_samples_leaf=20, max_features=0.5",7.5497,10.9411
+6,p11,Random Forest,"min_samples_leaf=20, max_features=0.5",7.6321,16.499
+6,p05,Random Forest,"min_samples_leaf=100, max_features=0.5",7.5122,10.25
+6,p11,Random Forest,"min_samples_leaf=100, max_features=0.5",7.6234,16.8867
+6,p05,Random Forest,"min_samples_leaf=100, max_features=1.0",7.5383,9.9105
+6,p11,Random Forest,"min_samples_leaf=100, max_features=1.0",7.6498,17.6033
+7,p08,Ridge,alpha=0.1,8.0197,14.9436
+7,p09,Ridge,alpha=0.1,7.7263,9.841
+7,p08,Ridge,alpha=10,8.0197,14.9434
+7,p09,Ridge,alpha=10,7.7263,9.8405
+7,p08,Ridge,alpha=1000,8.0209,14.9279
+7,p09,Ridge,alpha=1000,7.7284,9.8009
+7,p08,Random Forest,"min_samples_leaf=20, max_features=0.5",7.6183,12.9595
+7,p09,Random Forest,"min_samples_leaf=20, max_features=0.5",7.3018,7.7882
+7,p08,Random Forest,"min_samples_leaf=100, max_features=0.5",7.6019,12.9774
+7,p09,Random Forest,"min_samples_leaf=100, max_features=0.5",7.2697,8.0687
+7,p08,Random Forest,"min_samples_leaf=100, max_features=1.0",7.6296,13.0255
+7,p09,Random Forest,"min_samples_leaf=100, max_features=1.0",7.2932,8.1887

@@ -5,6 +5,7 @@ katilimci_dosyalari/
 
 # Buyuk ara dosyalar (yeniden uretilebilir)
 analiz/*.pkl
+analiz/model_veri_seti*
 
 __pycache__/
 .ipynb_checkpoints/

@@ -23,6 +23,7 @@
       "p15"
     ]
   },
+  "secim_yontemi": "14 gelistirme kisisinde katilimci bazli 7 katli capraz dogrulama",
   "ridge_alpha": 0.1,
   "rf_ayar": [
     100,

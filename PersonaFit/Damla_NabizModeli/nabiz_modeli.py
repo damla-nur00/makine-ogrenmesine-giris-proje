@@ -11,13 +11,18 @@ Her satir = bir katilimcinin bir dakikasi.
             - hareket: bu dakikanin ve son 5/15/30/60 dakikanin adim sayisi
             - egzersiz: tur (yuruyus/kosu/bisiklet/diger) ve egzersizin kacinci dakikasi
             - baglam : saat, hafta sonu, uykuda mi
-  Ablation (DENEYLER): kisi bilgisi ve onceki gun ATL/CTL eklemek MAE'yi iyilestirmedi.
+  Ablation (DENEYLER): girdi gruplari 7 katli capraz dogrulamayla denendi (Bolum 7, notebook 03).
   Kullanilmayanlar (veri sizintisi):
             - kalori: Fitbit dakikalik kaloriyi nabizdan hesapliyor
             - onceki dakikalarin nabzi: model "nabiz bir onceki dakikaya yakindir"
               ezberini ogrenir, aktiviteye tepkiyi ogrenmez
 
-Ayrim katilimci bazli (kunye 5.2): 12 egitim, 2 dogrulama, 2 test.
+Ayrim katilimci bazli (kunye 5.2): 2 test kisisi (seed 42) yalnizca en sonda, bir kez kullanilir.
+Kalan 14 kisi "gelistirme" kisileridir: ayar secimi ve ablation bu 14 kiside katilimci bazli
+7 katli capraz dogrulamayla yapilir (her katta 12 kisiyle egitilir, 2 kiside olculur); son
+modeller bu 14 kisiyle egitilir. Test kisileri hicbir egitimde ve secimde kullanilmaz.
+(bilgi dosyasindaki "egitim" / "dogrulama" listeleri birlikte bu 14 kisidir; simulator
+seans hata dagilimi icin bu ayrimi kullanir.)
 Modeller: Ridge (dogrusal baseline) ve Random Forest. Ayrica "egitim ortalamasi"
 naif baseline'i, modellerin bir sey ogrenip ogrenmedigini gormek icin.
 
@@ -209,21 +214,54 @@ def iki_model(egitim, ridge_alpha, rf_ayar, rf_n=400_000):
     return ridge, rf
 
 
-def capraz_dogrulama(tablo, ridge_alpha, rf_ayar, kat=4):
-    """Katilimci bazli 4 katli capraz dogrulama: her katta 4 kisi test edilir.
-    Tek bir 2 kisilik test kumesi sansa bagli olabilecegi icin ortalama +- std raporlanir."""
+RIDGE_ALPHA = 0.1   # 7 katli CV'de alpha 0,1 / 10 / 1000 arasi fark <= ~0,01 atim (etkisiz); 0,1'de birakildi
+AYAR_ADAYLARI = [("Ridge", "alpha=0.1", 0.1), ("Ridge", "alpha=10", 10), ("Ridge", "alpha=1000", 1000),
+                 ("Random Forest", "min_samples_leaf=20, max_features=0.5", (20, 0.5)),
+                 ("Random Forest", "min_samples_leaf=100, max_features=0.5", (100, 0.5)),
+                 ("Random Forest", "min_samples_leaf=100, max_features=1.0", (100, 1.0))]
+
+
+def katlar(gelistirme, kat=7):
+    """Katilimci bazli 7 kat: her katta 12 kisiyle egitilir, kalan 2 kiside olculur."""
     from sklearn.model_selection import GroupKFold
+    return enumerate(GroupKFold(kat).split(gelistirme, groups=gelistirme["participant_id"]), 1)
+
+
+def ayar_secimi(gelistirme):
+    """Hiperparametre adaylari, 14 gelistirme kisisinde 7 katli CV. Her kisinin hatasi ayri."""
     satirlar = []
-    for k, (tr, te) in enumerate(GroupKFold(kat).split(tablo, groups=tablo["participant_id"]), 1):
-        a, b = tablo.iloc[tr], tablo.iloc[te]
+    for k, (tr, te) in katlar(gelistirme):
+        a, b = gelistirme.iloc[tr], gelistirme.iloc[te]
+        orn = a.sample(n=400_000, random_state=SEED)
+        egz = (b["egzersiz_turu"] != "yok").to_numpy()
+        for model, ad, ayar in AYAR_ADAYLARI:
+            m = (ridge_pipeline(ayar).fit(a[GIRDILER], egitim_hedefi(a)) if model == "Ridge"
+                 else rf_pipeline(*ayar).fit(orn[GIRDILER], egitim_hedefi(orn)))
+            p = tahmin_et(m, b)
+            for kisi in b["participant_id"].unique():
+                s = (b["participant_id"] == kisi).to_numpy()
+                satirlar.append({"kat": k, "kişi": kisi, "model": model, "ayar": ad,
+                                 "MAE": mean_absolute_error(b[HEDEF][s], p[s]),
+                                 "MAE egzersiz": mean_absolute_error(b[HEDEF][s & egz], p[s & egz])})
+        print(f"  ayar secimi: kat {k} bitti", flush=True)
+    return pd.DataFrame(satirlar)
+
+
+def capraz_dogrulama(gelistirme, ridge_alpha, rf_ayar):
+    """Secilen ayarlarla 7 katli CV (yalnizca 14 gelistirme kisisi; test kisileri hic yok).
+    Naif baseline, Ridge ve Random Forest; her kisinin metrikleri ayri."""
+    satirlar = []
+    for k, (tr, te) in katlar(gelistirme):
+        a, b = gelistirme.iloc[tr], gelistirme.iloc[te]
         ridge, rf = iki_model(a, ridge_alpha, rf_ayar)
         egz = (b["egzersiz_turu"] != "yok").to_numpy()
+        kim = b["participant_id"].to_numpy()
         for ad, p in (("Egitim ortalamasi (naif)", np.full(len(b), a[HEDEF].mean())),
                       ("Ridge", tahmin_et(ridge, b)), ("Random Forest", tahmin_et(rf, b))):
-            m = metrics(b[HEDEF], p)
-            satirlar.append({"kat": k, "test_kisileri": ",".join(sorted(b["participant_id"].unique())),
-                             "model": ad, **m,
-                             "MAE_egzersiz": mean_absolute_error(b[HEDEF][egz], p[egz])})
+            for kisi in np.unique(kim):
+                s = kim == kisi
+                satirlar.append({"kat": k, "kisi": kisi, "model": ad, **metrics(b[HEDEF][s], p[s]),
+                                 "MAE_egzersiz": mean_absolute_error(b[HEDEF][s & egz], p[s & egz])})
     return pd.DataFrame(satirlar)
 
 
@@ -248,28 +286,18 @@ def train():
     for k, v in kume.items():
         print(f"  {k:10s}: {len(v):>8} dakika")
     egitim, dog = kume["egitim"], kume["dogrulama"]
+    gelistirme = tablo[~tablo["participant_id"].isin(ayrim["test"])]   # 14 kisi; test kisileri yok
     sonuc = []
 
-    # --- 1) Hiperparametre secimi (yalnizca dogrulama kumesiyle) ---
-    en_iyi = {}
-    for alpha in (0.1, 10, 1000):
-        m = ridge_pipeline(alpha).fit(egitim[GIRDILER], egitim_hedefi(egitim))
-        r = metrics(dog[HEDEF], tahmin_et(m, dog))
-        sonuc.append({"model": "Ridge", "ayar": f"alpha={alpha}", "kume": "dogrulama", **r})
-        if r["MAE"] < en_iyi.get("Ridge", (np.inf,))[0]:
-            en_iyi["Ridge"] = (r["MAE"], alpha)
-    orneklem = egitim.sample(n=400_000, random_state=SEED)
-    for leaf, mf in ((20, 0.5), (100, 0.5), (100, 1.0)):
-        m = rf_pipeline(leaf, mf).fit(orneklem[GIRDILER], egitim_hedefi(orneklem))
-        r = metrics(dog[HEDEF], tahmin_et(m, dog))
-        sonuc.append({"model": "Random Forest", "ayar": f"min_samples_leaf={leaf}, max_features={mf}",
-                      "kume": "dogrulama", **r})
-        if r["MAE"] < en_iyi.get("RF", (np.inf,))[0]:
-            en_iyi["RF"] = (r["MAE"], (leaf, mf))
-    ridge_alpha, rf_ayar = en_iyi["Ridge"][1], en_iyi["RF"][1]
-    print("Secilen ayarlar:", en_iyi, flush=True)
+    # --- 1) Hiperparametre secimi: 14 gelistirme kisisinde 7 katli capraz dogrulama ---
+    hp = ayar_secimi(gelistirme)
+    hp.round(4).to_csv(ANALIZ / "nabiz_hiperparametre_cv.csv", index=False)
+    rf_hp = hp[hp["model"] == "Random Forest"].groupby("ayar")["MAE"].mean()
+    rf_ayar = dict((ad, ayar) for _, ad, ayar in AYAR_ADAYLARI)[rf_hp.idxmin()]
+    ridge_alpha = RIDGE_ALPHA
+    print("Secilen ayarlar: RF", rf_ayar, "| Ridge alpha", ridge_alpha, flush=True)
 
-    # --- 2) Son modeller (egitim + dogrulama) ve test kumesi ---
+    # --- 2) Son modeller (14 gelistirme kisisi) ve test kumesi (yalnizca burada, bir kez) ---
     son_egitim = pd.concat([egitim, dog])
     ridge, rf = iki_model(son_egitim, ridge_alpha, rf_ayar, rf_n=450_000)
     test = kume["test"].copy()
@@ -303,7 +331,9 @@ def train():
     MODELLER.mkdir(exist_ok=True)
     joblib.dump(ridge, MODELLER / "nabiz_ridge.joblib")
     joblib.dump(rf, MODELLER / "nabiz_rf.joblib", compress=3)
-    json.dump({"ayrim": {k: [str(x) for x in v] for k, v in ayrim.items()}, "ridge_alpha": ridge_alpha,
+    json.dump({"ayrim": {k: [str(x) for x in v] for k, v in ayrim.items()},
+               "secim_yontemi": "14 gelistirme kisisinde katilimci bazli 7 katli capraz dogrulama",
+               "ridge_alpha": ridge_alpha,
                "rf_ayar": list(rf_ayar), "girdiler": list(GIRDILER),
                "hedef": "nabiz - dinlenik_nabiz (tahmine dinlenik nabiz geri eklenir)"},
               open(MODELLER / "nabiz_modeli_bilgi.json", "w"), indent=2)
@@ -311,18 +341,17 @@ def train():
           "dinlenik_nabiz", "tahmin_ortalama", "tahmin_ridge", "tahmin_rf"]] \
         .to_pickle(ANALIZ / "nabiz_test_tahminleri.pkl")
 
-    # --- 4) Capraz dogrulama ve ablation deneyleri (her biri 4 kat) ---
+    # --- 4) Capraz dogrulama ve ablation deneyleri (14 gelistirme kisisi, 7 kat) ---
     tum = []
     for ad, girdiler in DENEYLER.items():
         kullan(girdiler)
-        cv = capraz_dogrulama(tablo, ridge_alpha, rf_ayar)
+        cv = capraz_dogrulama(gelistirme, ridge_alpha, rf_ayar)
         cv.insert(0, "deney", ad)
         tum.append(cv)
-        o = cv.groupby("model")["MAE"].agg(["mean", "std"]).round(2)
-        print(f"{ad}: Ridge {o.loc['Ridge', 'mean']}+-{o.loc['Ridge', 'std']} | "
-              f"RF {o.loc['Random Forest', 'mean']}+-{o.loc['Random Forest', 'std']}", flush=True)
+        o = cv.groupby("model")["MAE"].mean().round(2)
+        print(f"{ad}: Ridge {o['Ridge']} | RF {o['Random Forest']}", flush=True)
     kullan(DENEYLER["A) Secilen: hareket + baglam"])
-    pd.concat(tum).round(3).to_csv(ANALIZ / "nabiz_capraz_dogrulama.csv", index=False, encoding="utf-8-sig")
+    pd.concat(tum).round(4).to_csv(ANALIZ / "nabiz_capraz_dogrulama.csv", index=False, encoding="utf-8-sig")
 
 
 if __name__ == "__main__":

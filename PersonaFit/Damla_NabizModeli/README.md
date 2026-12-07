@@ -47,7 +47,8 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 | `01_veri_ve_etiket_sorunu.ipynb` | Anketteki yorgunluk etiketinin neden yetersiz olduğu |
 | `02_nabizdan_yorgunluk.ipynb` | Banister modeli: TRIMP, ATL / CTL / TSB nasıl hesaplanıyor ve anketle nasıl doğrulanıyor |
 | `02b_dinlenik_nabiz_denemeleri.ipynb` | Dinlenik nabız dosyası olmayan iki kişi (p12, p13) için denenen yöntemler ve son karar |
-| `03_nabiz_modeli.ipynb` | Nabız modeli: girdiler, kişi bazlı ayrım, test sonuçları, çapraz doğrulama, hangi bilginin işe yaradığı |
+| `03_nabiz_modeli.ipynb` | Nabız modeli: girdiler, kişi bazlı ayrım ve doğrulama düzeni (12-2-2 mi, 7 katlı mı?), 7 modelin karşılaştırması, hiperparametre seçimi, test sonuçları, çapraz doğrulama, hangi bilginin işe yaradığı |
+| `03b_nabiz_modeli_denemeleri.ipynb` | Nabız modeli için yapılan ek denemeler: hedefin seçimi (ezber testi), bütün veri, LightGBM, ek girdiler, kişiye uyarlama |
 
 ### Kod
 
@@ -55,7 +56,8 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 |---|---|---|
 | `yuk_analizi.py` | Her kişinin dinlenik / maks. nabzı, günlük TRIMP, ATL / CTL / TSB, anketle korelasyon | `analiz/gunluk_yuk.csv`, `katilimci_parametreleri.csv`, `korelasyon_sonuclari.csv` |
 | `analiz_grafikleri.py` | Özet grafikler | `analiz/grafik_*.png` |
-| `nabiz_modeli.py` | `tablo`: dakikalık eğitim tablosu · `egit`: eğitim, test, çapraz doğrulama | `modeller/*.joblib`, `analiz/nabiz_*.csv` |
+| `nabiz_modeli.py` | `tablo`: dakikalık eğitim tablosu · `egit`: ayar seçimi (7 katlı CV), son model, test, ablation | `modeller/*.joblib`, `analiz/nabiz_*.csv` |
+| `dogrulama_duzeni.py` | 12-2-2, 7 katlı ve 14 katlı doğrulama düzenlerinin karşılaştırması (~1,5 saat) | `analiz/nabiz_dogrulama_duzeni.csv` |
 
 `analiz/` ve `modeller/` içindeki sonuçlar depoda hazır; notebook'lar hiçbir şey yeniden hesaplamadan okunabilir.
 
@@ -74,7 +76,8 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 
 **Şu ana kadarki ana sonuçlar:**
 - Nabızdan hesaplanan yorgunluk anketle tutarlı: dünkü yük arttığında ertesi sabah kas ağrısı artıyor (**16 kişinin 16'sında** aynı yönde), yorgunluk da artıyor (16 kişinin 13'ünde).
-- Nabız modeli, **hiç görmediği kişilerde** nabzı dakika başına ortalama **6,8 atım** hatayla tahmin ediyor (R² ≈ 0,70). Tahminlerin %79'u gerçeğe ±10 atım yakın. 4 katlı çapraz doğrulamada 7,1 ± 0,5.
+- Nabız modeli (Random Forest), **hiç görmediği iki test kişisinde** nabzı dakika başına ortalama **6,9 atım** hatayla tahmin ediyor (R² ≈ 0,69). Tahminlerin %79'u gerçeğe ±10 atım yakın. 14 kişide 7 katlı çapraz doğrulamada kişi başına 7,3 ± 1,2.
+- 7 model karşılaştırıldı (Ridge, Random Forest, Extra Trees, HistGradientBoosting, LightGBM, yapay sinir ağı, KNN). İlk beşi neredeyse aynı (~7,2–7,3); Random Forest, simülatör için en önemli olan **egzersiz sırasındaki** hatada en iyisi.
 
 ## 5. Sonraki adımlar
 
@@ -132,14 +135,17 @@ Model nabzın **dinlenik nabzın ne kadar üstüne çıktığını** tahmin ediy
    python analiz_grafikleri.py
    python nabiz_modeli.py tablo
    python nabiz_modeli.py egit      (çapraz doğrulama dahil uzun sürer)
+   python dogrulama_duzeni.py       (isteğe bağlı, ~1,5 saat)
    ```
+   Notebook 03 ve 03b'deki uzun denemelerin sonuçları `analiz/` içinde hazır; dosya silinirse notebook hesabı kendisi yapar.
 
 ## 8. Uyulan kurallar ve önemli kararlar
 
-- **Kişi bazlı ayrım:** Eğitim 12 kişi, doğrulama p11 ve p12, test **p07 ve p16**. Aynı kişinin verisi hem eğitimde hem testte olmuyor. **Test kişileri hiçbir ayar ya da seçim için kullanılmaz;** yeni bir şey denerken buna dikkat edin.
+- **Kişi bazlı ayrım:** Test **p07 ve p16**; kalan 14 kişi geliştirme kişisi. Model, ayar ve girdi seçimi bu 14 kişide **7 katlı çapraz doğrulamayla** yapılıyor (her katta 12 kişiyle eğitim, 2 kişide ölçüm); son model bu 14 kişiyle eğitiliyor. 2 kişilik tek doğrulama kümesi (12-2-2) seçimi tek bir kişiye (p12) bağlı bıraktığı için kullanılmadı (notebook 03, Bölüm 3). **Test kişileri hiçbir eğitimde, ayarda ya da seçimde kullanılmaz;** yeni bir şey denerken buna dikkat edin.
 - **Modelin girdileri yalnızca öneri anında bilinen bilgiler:** adım, egzersiz türü, saat, uyku. Kalori ve önceki dakikanın nabzı kullanılmadı, çünkü simülatörde bunlar henüz bilinmiyor.
 - **Maks. nabız:** Ölçülmemiş 3 kişide (p07, p12, p15) Tanaka formülü, 208 − 0,7 × yaş.
-- **Dinlenik nabız:** Fitbit'in günlük değerlerinin ortancası. p13 için Fitbit uyku skoru dosyası, p12 için gündüz uyanık nabzın %5'lik değeri (notebook 02b).
+- **Dinlenik nabız:** Fitbit'in günlük değerlerinin ortancası; ancak dosya, kişinin nabız verisi olan günlerin en az yarısını kapsıyorsa. Kapsamıyorsa (p04: yalnızca son 35 gün) ya da dosya yoksa (p13) Fitbit uyku skoru dosyası; p12 için gündüz uyanık nabzın %5'lik değeri (notebook 00 ve 02b).
+- **Modelde kişi bilgisi yok:** Yaş, cinsiyet ve maks. nabız eklemek yeni kişilerde yalnızca küçük ve tutarsız bir iyileşme getirdi; eklenmedi (notebook 03, Bölüm 7).
 - **Saatin az takıldığı günler:** Saat günün yarısından azında takılıysa gün "geçersiz" sayılıyor; yükü kişinin ortanca yüküyle dolduruluyor.
 - **p12'nin uykusu:** Saati gece takmadığı için Fitbit'te uyku kaydı yok denecek kadar az; simülatörde anketteki uyku süresi kullanılıyor.
 

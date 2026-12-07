@@ -71,6 +71,7 @@ def daily_steps(fitbit):
 
 
 UYKU_SKORU_MIN_GECE = 14   # sleep_score.csv'deki dinlenik nabza guvenmek icin en az gece sayisi
+DINLENIK_MIN_KAPSAM = 0.5  # resting_heart_rate.json, nabiz verisi olan gunlerin en az yarisini kapsamali
 
 
 def dinlenik_eski_gunluk_p5(hr_min):
@@ -109,18 +110,31 @@ def trimp_dakika(nabiz, dinlenik, maks, kadin):
 def resting_hr(fitbit, hr_min):
     """Dinlenik nabiz, oncelik sirasiyla:
     1) Fitbit'in gunluk dinlenik nabzi (resting_heart_rate.json), ortanca
-    2) Fitbit'in uyku skoru dosyasindaki gecelik dinlenik nabiz (sleep_score.csv), ortanca
-    3) Gunduz uyanik dakikalarin %5'lik nabzi (dinlenik_gunduz_p5)"""
+       - ancak dosya nabiz verisi olan gunlerin en az %50'sini kapsiyorsa (DINLENIK_MIN_KAPSAM).
+         Kisa dosya (or. p04: yalnizca son 35 gun) tum donemi temsil etmez; o zaman 2'ye gecilir.
+    2) Fitbit'in uyku skoru dosyasindaki gecelik dinlenik nabiz (sleep_score.csv), ortanca (en az 14 gece)
+    3) Gunduz uyanik dakikalarin %5'lik nabzi (dinlenik_gunduz_p5)
+    Kapsami kisa olan dosyanin yerine gecebilecek uyku skoru yoksa, kisa dosya yine de kullanilir."""
     recs = load_json(fitbit / "resting_heart_rate.json")
-    vals = [r["value"]["value"] for r in recs if (r.get("value") or {}).get("value", 0) > 0]
-    if vals:
+    gunluk = {}
+    for r in recs:
+        v = (r.get("value") or {}).get("value", 0)
+        if v > 0:
+            gunluk.setdefault(r["dateTime"][:10], v)   # ayni gun tekrarlanirsa ilk kayit
+    vals = list(gunluk.values())
+    veri_gunu = hr_min.index.normalize().nunique()
+    kapsam_yeterli = veri_gunu > 0 and len(vals) / veri_gunu >= DINLENIK_MIN_KAPSAM
+    if vals and kapsam_yeterli:
         return float(np.median(vals)), "fitbit_dinlenik_medyan"
     skor = fitbit / "sleep_score.csv"
     if skor.exists():
         v = pd.read_csv(skor)["resting_heart_rate"]
         v = v[v > 0]
         if len(v) >= UYKU_SKORU_MIN_GECE:
-            return float(v.median()), "fitbit_uyku_skoru_medyan"
+            kaynak = "fitbit_uyku_skoru_medyan" if not vals else "fitbit_uyku_skoru_medyan_dinlenik_dosyasi_kisa"
+            return float(v.median()), kaynak
+    if vals:
+        return float(np.median(vals)), "fitbit_dinlenik_medyan"
     return dinlenik_gunduz_p5(fitbit, hr_min), "gunduz_uyanik_p5_medyan"
 
 
