@@ -159,7 +159,8 @@ def build_table():
 # ------------------------------------------------------------------ ayrim
 
 def participant_split(pids, seed=SEED):
-    """Katilimci bazli 12/2/2 ayrimi. Ayni kisinin verisi iki kumede birden olamaz."""
+    """Katilimci bazli ayrim: 2 test kisisi; kalan 14 kisi gelistirme kumesi ("egitim" + "dogrulama"
+    etiketleri birlikte; secimler bu 14 kiside 7 katli CV ile). Ayni kisinin verisi iki kumede birden olamaz."""
     rng = np.random.default_rng(seed)
     karisik = list(rng.permutation(sorted(pids)))
     return {"test": sorted(karisik[:2]), "dogrulama": sorted(karisik[2:4]), "egitim": sorted(karisik[4:])}

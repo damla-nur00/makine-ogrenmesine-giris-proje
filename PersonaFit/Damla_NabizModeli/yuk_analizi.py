@@ -6,7 +6,7 @@ Cikti (analiz/ klasoru):
   korelasyon_sonuclari.csv Hesaplanan yuk ile oz bildirimli wellness arasindaki iliski
 
 Yontem
-  Dakikalik nabiz: 5 sn'lik ham olcumlerin dakika ortalamasi.
+  Dakikalik nabiz: 5-15 sn'de bir yapilan ham olcumlerin dakika ortalamasi.
   Nabiz rezervi orani  HRr = (HR - HRdinlenik) / (HRmaks - HRdinlenik), [0, 1] araligina kirpilir.
   Banister TRIMP (dakika basina) = HRr * 0.64 * e^(1.92*HRr)  (erkek)
                                   HRr * 0.86 * e^(1.67*HRr)  (kadin)
