@@ -7,3 +7,4 @@ joblib>=1.4
 lightgbm>=4.0
 openpyxl>=3.1
 ipykernel
+gymnasium>=1.0
