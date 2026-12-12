@@ -77,7 +77,7 @@ DINLENIK_MIN_KAPSAM = 0.5  # resting_heart_rate.json, nabiz verisi olan gunlerin
 def dinlenik_eski_gunluk_p5(hr_min):
     """ESKI YONTEM (deneme olarak saklaniyor, artik kullanilmiyor): her gunun TUM dakikalarinin
     %5'lik nabzi, gunlerin ortancasi. Gece takilan saatlerde derin uyku nabzini yakalar;
-    Fitbit dinlenik nabzindan ~6 atim dusuk cikiyor (02b notebook'u)."""
+    Fitbit dinlenik nabzindan ~6 atim dusuk cikiyor (notebook 01, Bolum 2)."""
     return float(hr_min.groupby(hr_min.index.normalize()).quantile(0.05).median())
 
 

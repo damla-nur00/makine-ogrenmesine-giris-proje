@@ -2,7 +2,7 @@
 
 PersonaFit, kişiye güvenli egzersiz öneren pekiştirmeli öğrenme (RL) tabanlı bir sistem. Veri olarak PMData kullanılıyor: 16 kişinin 5 aylık Fitbit (nabız, adım, uyku, egzersiz) ve anket (yorgunluk, kas ağrısı, uyku…) kayıtları.
 
-Bu klasör projenin **güncellenmiş planını** ve **RL aşamasına kadar** tamamlanan adımları içerir: veri analizi, nabızdan yorgunluk hesabı, nabız modeli, simülatör ve güvenlik filtresi. **RL ajanları (Q-Learning, DQN) henüz bu klasörde yok**; ne yapılması gerektiği [Bölüm 5](#5-rl-aşaması-için-devir-notları)'te ayrıntılı anlatılıyor.
+Bu klasör projenin **güncellenmiş planını** ve **RL aşamasına kadar** tamamlanan adımları içerir: veri analizi, nabızdan yorgunluk hesabı, nabız modeli, simülatör ve güvenlik filtresi. **RL ajanları (Q-Learning, DQN) ve Streamlit arayüzü** Hasren'in bölümü; `Hasren_PersonaFit` dalında, `Hasren_PersonaFit_Proje_Devamı/` klasöründe. Simülatörün nasıl kullanılacağı [Bölüm 5](#5-rl-aşaması-için-devir-notları)'te anlatılıyor.
 
 Önceki yaklaşım (anketteki yorgunluk puanını doğrudan tahmin etmek) `PersonaFit/Damla/` klasöründe değiştirilmeden duruyor.
 
@@ -46,9 +46,11 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 
 ### Notebook'lar (bu sırayla okuyun)
 
+Notebook'lar `notebook/` klasöründe. Her birinin aynı adlı `.py` hâli bu klasörde duruyor (örneğin `notebook/04_simulator.ipynb` ve `04_simulator.py`): kod aynı, açıklamalar yorum satırı olarak yazılı. Tabloları ve grafikleri çalıştırmadan görmek için notebook'ları açın.
+
 | Notebook | İçerik |
 |---|---|
-| `00_kesifsel_veri_analizi.ipynb` | Veriyi tanıma: katılımcılar, dosyalar, saatin ne kadar takıldığı, eksik ve tekrarlanan kayıtlar, nabız, adım, uyku, anket yapısı. Sonunda **bulgu → karar** tablosu. |
+| `01_kesifsel_veri_analizi.ipynb` | Veriyi tanıma: katılımcılar, dosyalar, saatin ne kadar takıldığı, eksik ve tekrarlanan kayıtlar, nabız, adım, uyku, anket yapısı. Sonunda **bulgu → karar** tablosu. |
 | `02_nabizdan_yorgunluk.ipynb` | Banister modeli: TRIMP, ATL / CTL / TSB nasıl hesaplanıyor ve anketle nasıl doğrulanıyor |
 | `03_nabiz_modeli.ipynb` | Nabız modeli: girdiler, kişi bazlı ayrım ve doğrulama düzeni, 7 modelin karşılaştırması, hiperparametre seçimi, test sonuçları, hangi bilginin işe yaradığı |
 | `03b_nabiz_modeli_denemeleri.ipynb` | Nabız modeli için ek denemeler: hedefin seçimi, bütün veri, LightGBM, ek girdiler, kişiye uyarlama |
@@ -67,19 +69,19 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 
 `analiz/` ve `modeller/` içindeki sonuçlar depoda hazır; notebook'lar hiçbir şey yeniden hesaplamadan okunabilir.
 
-> **Önemli:** `ExerciseEnv` çalışmak için **ham veriye ihtiyaç duymaz**. Yalnızca `modeller/simulator_kalibrasyon.json` ve `analiz/katilimci_parametreleri.csv` dosyalarını okur, ikisi de depoda. Yani RL aşamasında PMData'yı indirmeden çalışılabilir. (Ham veri yalnızca kalibrasyonu ya da notebook 00–04'ü baştan hesaplamak için gerekir.)
+> **Önemli:** `ExerciseEnv` çalışmak için **ham veriye ihtiyaç duymaz**. Yalnızca `modeller/simulator_kalibrasyon.json` ve `analiz/katilimci_parametreleri.csv` dosyalarını okur, ikisi de depoda. Yani RL aşamasında PMData'yı indirmeden çalışılabilir. (Ham veri yalnızca kalibrasyonu ya da notebook 01–04'ü baştan hesaplamak için gerekir.)
 
 ## 4. Durum
 
 | # | Adım | Durum |
 |---|---|---|
-| 1 | Veri analizi (EDA) | ✅ notebook 00 |
+| 1 | Veri analizi (EDA) | ✅ notebook 01 |
 | 2 | Nabızdan yorgunluk hesabı (Banister) ve anketle doğrulama | ✅ notebook 02 |
 | 3 | Nabız modeli (Random Forest + Ridge) | ✅ notebook 03, 03b |
 | 4 | Simülatör (Gymnasium `ExerciseEnv`) | ✅ notebook 04, 04b, `simulator.py` |
 | 5 | Güvenlik filtresi | ✅ notebook 05, `simulator.guvenlik_filtresi` |
-| 6 | **RL ajanları (Q-Learning, DQN)** | ⬜ **sırada**, bkz. Bölüm 5 |
-| 7 | Streamlit arayüzü | ⬜ |
+| 6 | **RL ajanları (Q-Learning, DQN)** | `Hasren_PersonaFit` dalında |
+| 7 | Streamlit arayüzü | `Hasren_PersonaFit` dalında |
 | 8 | Rapor ve sunum | ⬜ |
 
 **Şu ana kadarki ana sonuçlar:**
@@ -212,6 +214,7 @@ Simülatör nabız modelini her adımda çağırmıyor. Her aksiyonun nabız eğ
      python nabiz_modeli.py egit      (çapraz doğrulama dahil uzun sürer)
      python dogrulama_duzeni.py       (isteğe bağlı, ~1,5 saat)
      ```
+   - Notebook'lar ve `.py` dosyaları verileri **bu klasörden** okur. VS Code'da bu klasörü açın; `.vscode/settings.json` notebook'ların çalışma klasörünü buna göre ayarlıyor. `.py` dosyalarını da bu klasörde çalıştırın: `python 05_guvenlik_filtresi.py`
    - Simülatörün kalibrasyonu notebook 04'ü baştan çalıştırınca yeniden üretilir (`modeller/simulator_kalibrasyon.json`). Bunun için `nabiz_modeli.py tablo`'nun ürettiği dakikalık tablo gerekir.
    - Notebook 03 ve 03b'deki uzun denemelerin sonuçları `analiz/` içinde hazır; dosya silinirse notebook hesabı kendisi yapar.
 
@@ -226,7 +229,7 @@ Simülatör nabız modelini her adımda çağırmıyor. Her aksiyonun nabız eğ
 - **Dinlenik nabız:**
   - Fitbit'in günlük değerlerinin ortancası; ancak dosya, kişinin nabız verisi olan günlerin en az yarısını kapsıyorsa.
   - Kapsamıyorsa (p04: yalnızca son 35 gün) ya da dosya yoksa (p13): Fitbit uyku skoru dosyası.
-  - p12: gündüz uyanık nabzın %5'lik değeri (notebook 00).
+  - p12: gündüz uyanık nabzın %5'lik değeri (notebook 01).
 - **Modelde kişi bilgisi yok:** Yaş, cinsiyet ve maks. nabız eklemek yeni kişilerde yalnızca küçük ve tutarsız bir iyileşme getirdi; eklenmedi (notebook 03, Bölüm 7).
 - **Saatin az takıldığı günler:** Saat günün yarısından azında takılıysa gün "geçersiz" sayılıyor; yükü kişinin ortanca yüküyle dolduruluyor.
 - **p12'nin uykusu:** Saati gece takmadığı için Fitbit'te uyku kaydı yok denecek kadar az; simülatörde anketteki uyku süresi kullanılıyor.
