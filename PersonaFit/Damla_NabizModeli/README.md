@@ -49,9 +49,7 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 | Notebook | İçerik |
 |---|---|
 | `00_kesifsel_veri_analizi.ipynb` | Veriyi tanıma: katılımcılar, dosyalar, saatin ne kadar takıldığı, eksik ve tekrarlanan kayıtlar, nabız, adım, uyku, anket yapısı. Sonunda **bulgu → karar** tablosu. |
-| `01_veri_ve_etiket_sorunu.ipynb` | Anketteki yorgunluk etiketinin neden yetersiz olduğu |
 | `02_nabizdan_yorgunluk.ipynb` | Banister modeli: TRIMP, ATL / CTL / TSB nasıl hesaplanıyor ve anketle nasıl doğrulanıyor |
-| `02b_dinlenik_nabiz_denemeleri.ipynb` | Dinlenik nabız dosyası olmayan iki kişi (p12, p13) için denenen yöntemler ve son karar |
 | `03_nabiz_modeli.ipynb` | Nabız modeli: girdiler, kişi bazlı ayrım ve doğrulama düzeni, 7 modelin karşılaştırması, hiperparametre seçimi, test sonuçları, hangi bilginin işe yaradığı |
 | `03b_nabiz_modeli_denemeleri.ipynb` | Nabız modeli için ek denemeler: hedefin seçimi, bütün veri, LightGBM, ek girdiler, kişiye uyarlama |
 | `04_simulator.ipynb` | **Simülatör (`ExerciseEnv`)**: aksiyonlar ve nabız eğrileri, bisiklet kalibrasyonu, seans bazında model hatası, üç profil, günlük yaşam yükü / uyku / dinlenik nabız, varsayımlar (motivasyon, tamamlama), bir gün adım adım, sabit stratejilerle kontrol, ödül katsayılarının seçimi |
@@ -63,7 +61,6 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 | Dosya | Ne yapar | Ürettiği / kullandığı dosyalar |
 |---|---|---|
 | `yuk_analizi.py` | Her kişinin dinlenik / maks. nabzı, günlük TRIMP, ATL / CTL / TSB, anketle korelasyon | `analiz/gunluk_yuk.csv`, `katilimci_parametreleri.csv`, `korelasyon_sonuclari.csv` |
-| `analiz_grafikleri.py` | Özet grafikler | `analiz/grafik_*.png` |
 | `nabiz_modeli.py` | `tablo`: dakikalık eğitim tablosu · `egit`: ayar seçimi (7 katlı CV), son model, test, ablation | `modeller/*.joblib`, `analiz/nabiz_*.csv` |
 | `dogrulama_duzeni.py` | 12-2-2, 7 katlı ve 14 katlı doğrulama düzenlerinin karşılaştırması (~1,5 saat) | `analiz/nabiz_dogrulama_duzeni.csv` |
 | `simulator.py` | **Kalibrasyon** fonksiyonları (notebook 04 bunları adım adım çağırır) + **`ExerciseEnv`** (Gymnasium ortamı) + **`guvenlik_filtresi`** + yardımcılar (`bolum_oynat`, `bolum_ozeti`) | okur: `modeller/simulator_kalibrasyon.json`, `analiz/katilimci_parametreleri.csv` |
@@ -77,7 +74,7 @@ RL ajanının öğreneceği denge: **kondisyonu (CTL) artırmak, ama formu (TSB)
 | # | Adım | Durum |
 |---|---|---|
 | 1 | Veri analizi (EDA) | ✅ notebook 00 |
-| 2 | Nabızdan yorgunluk hesabı (Banister) ve anketle doğrulama | ✅ notebook 01, 02, 02b |
+| 2 | Nabızdan yorgunluk hesabı (Banister) ve anketle doğrulama | ✅ notebook 02 |
 | 3 | Nabız modeli (Random Forest + Ridge) | ✅ notebook 03, 03b |
 | 4 | Simülatör (Gymnasium `ExerciseEnv`) | ✅ notebook 04, 04b, `simulator.py` |
 | 5 | Güvenlik filtresi | ✅ notebook 05, `simulator.guvenlik_filtresi` |
@@ -211,7 +208,6 @@ Simülatör nabız modelini her adımda çağırmıyor. Her aksiyonun nabız eğ
    - Komutları şu sırayla çalıştır:
      ```
      python yuk_analizi.py
-     python analiz_grafikleri.py
      python nabiz_modeli.py tablo
      python nabiz_modeli.py egit      (çapraz doğrulama dahil uzun sürer)
      python dogrulama_duzeni.py       (isteğe bağlı, ~1,5 saat)
@@ -230,7 +226,7 @@ Simülatör nabız modelini her adımda çağırmıyor. Her aksiyonun nabız eğ
 - **Dinlenik nabız:**
   - Fitbit'in günlük değerlerinin ortancası; ancak dosya, kişinin nabız verisi olan günlerin en az yarısını kapsıyorsa.
   - Kapsamıyorsa (p04: yalnızca son 35 gün) ya da dosya yoksa (p13): Fitbit uyku skoru dosyası.
-  - p12: gündüz uyanık nabzın %5'lik değeri (notebook 00 ve 02b).
+  - p12: gündüz uyanık nabzın %5'lik değeri (notebook 00).
 - **Modelde kişi bilgisi yok:** Yaş, cinsiyet ve maks. nabız eklemek yeni kişilerde yalnızca küçük ve tutarsız bir iyileşme getirdi; eklenmedi (notebook 03, Bölüm 7).
 - **Saatin az takıldığı günler:** Saat günün yarısından azında takılıysa gün "geçersiz" sayılıyor; yükü kişinin ortanca yüküyle dolduruluyor.
 - **p12'nin uykusu:** Saati gece takmadığı için Fitbit'te uyku kaydı yok denecek kadar az; simülatörde anketteki uyku süresi kullanılıyor.
